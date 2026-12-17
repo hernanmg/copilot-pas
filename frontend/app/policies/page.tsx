@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { DEFAULT_TENANT_ID, readSession } from "@/lib/session";
+import { statusLabel } from "@/lib/labels";
 
 type Policy = {
   id: string;
@@ -121,18 +122,11 @@ export default function PoliciesPage() {
         <p className="section-kicker">Ventas / cartera</p>
         <h1 className="section-title mt-2 text-3xl font-bold text-white md:text-4xl">Pólizas</h1>
         <p className="section-sub mt-3 max-w-2xl text-slate-400">
-          Listado y alertas por fecha de fin (<code className="rounded bg-slate-800 px-1 text-xs">end_date</code>
-          ). Alta rápida con póliza demo vinculada a un cliente.
+          Cartera contratada, vigencias y alertas de renovación.
         </p>
       </header>
 
       <div className="dashboard-section-panel max-w-lg space-y-3">
-        <label className="kpi-label">Tenant ID</label>
-        <input
-          className="input-producer mt-1 w-full"
-          value={tenantId}
-          onChange={(e) => setTenantId(e.target.value)}
-        />
         <button
           type="button"
           onClick={() => load()}
@@ -167,8 +161,7 @@ export default function PoliciesPage() {
       <div className="dashboard-section-panel space-y-4">
         <h2 className="text-lg font-bold text-white">Alta demo</h2>
         <p className="text-sm text-slate-400">
-          El backend valida que el <code className="rounded bg-slate-900 px-1 text-xs">customerId</code> exista en
-          el tenant.
+          Crea una póliza de prueba por un año para el cliente elegido.
         </p>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">
@@ -256,7 +249,7 @@ export default function PoliciesPage() {
                       </div>
                     )}
                   </td>
-                  <td className="px-5 py-3 text-slate-300">{p.status}</td>
+                  <td className="px-5 py-3 text-slate-300">{statusLabel("policy", p.status)}</td>
                   <td className="px-5 py-3 text-slate-400">{p.startDate}</td>
                   <td className="px-5 py-3 text-slate-400">{p.endDate}</td>
                   <td className="px-5 py-3 text-slate-300" title={p.customerId}>

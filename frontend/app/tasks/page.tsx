@@ -5,6 +5,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { DEFAULT_TENANT_ID, readSession } from "@/lib/session";
+import { statusLabel, taskTypeLabel } from "@/lib/labels";
 
 type TaskRow = {
   id: string;
@@ -145,13 +146,9 @@ function TasksInner() {
     <div className="dashboard-main space-y-10">
       <header className="border-b border-slate-800/80 pb-8">
         <p className="section-kicker">Operación</p>
-        <h1 className="section-title mt-2 text-3xl font-bold text-white md:text-4xl">Tareas y SLA</h1>
+        <h1 className="section-title mt-2 text-3xl font-bold text-white md:text-4xl">Tareas</h1>
         <p className="section-sub mt-4 max-w-3xl text-base">
-          Asignación, cierre, vencimiento y tipo vía{" "}
-          <code className="rounded-lg bg-slate-800 px-2 py-0.5 text-[13px] text-emerald-200/90">
-            PATCH /producer/tasks/:id
-          </code>{" "}
-          <code className="text-slate-500">{"{ assigneeUserId, status, dueAt, type }"}</code>.
+          Compromisos con fecha, responsable y cierre.
         </p>
         <div className="section-rule mt-6 max-w-xs" />
         {overdueOnly && (
@@ -163,20 +160,6 @@ function TasksInner() {
           </p>
         )}
       </header>
-
-      <div className="dashboard-section-panel max-w-lg">
-        <label className="kpi-label">Tenant ID</label>
-        <input
-          className="input-producer mt-2 w-full"
-          value={tenantId}
-          onChange={(e) => setTenantId(e.target.value)}
-        />
-        <p className="mt-3 text-xs text-slate-500">
-          Usuarios para el combo:{" "}
-          <code className="rounded bg-slate-900 px-1 text-[11px]">GET /producer/assignable-users</code>
-          {team.length === 0 ? " (vacío: creá usuarios con POST /users)" : ` (${team.length})`}
-        </p>
-      </div>
 
       {error && (
         <div className="rounded-2xl border border-amber-500/50 bg-amber-950/40 px-5 py-4 text-sm text-amber-100">
@@ -204,11 +187,11 @@ function TasksInner() {
               value={newType}
               onChange={(e) => setNewType(e.target.value)}
             >
-              <option value="SEGUIMIENTO">SEGUIMIENTO</option>
-              <option value="RENOVACION">RENOVACION</option>
-              <option value="SINIESTRO">SINIESTRO</option>
-              <option value="LLAMADA">LLAMADA</option>
-              <option value="TASK">TASK</option>
+              <option value="SEGUIMIENTO">Seguimiento</option>
+              <option value="RENOVACION">Renovación</option>
+              <option value="SINIESTRO">Siniestro</option>
+              <option value="LLAMADA">Llamada</option>
+              <option value="TASK">Otra</option>
             </select>
           </div>
           <div>
@@ -242,7 +225,7 @@ function TasksInner() {
       <div className="dashboard-section-panel overflow-hidden p-0">
         <div className="border-b border-slate-700/60 px-6 py-5">
           <h2 className="text-lg font-bold text-white">
-            {overdueOnly ? "Tareas con SLA vencido" : "Tareas abiertas"}
+            {overdueOnly ? "Tareas vencidas" : "Tareas abiertas"}
           </h2>
           <p className="mt-1 text-sm text-slate-400">
             {loading ? "Cargando…" : `${rows.length} ítems`}
@@ -268,10 +251,10 @@ function TasksInner() {
                   <tr key={r.id} className="hover:bg-slate-800/40">
                     <td className="px-5 py-4">
                       <span className="inline-flex rounded-full bg-slate-700/80 px-2.5 py-1 text-xs font-semibold text-slate-100">
-                        {r.status}
+                        {statusLabel("task", r.status)}
                       </span>
                     </td>
-                    <td className="px-5 py-4 font-medium text-slate-100">{r.type}</td>
+                    <td className="px-5 py-4 font-medium text-slate-100">{taskTypeLabel(r.type)}</td>
                     <td className="px-5 py-4 text-slate-300">{r.title}</td>
                     <td className="px-5 py-4">
                       {due ? (
@@ -279,7 +262,7 @@ function TasksInner() {
                           {due.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" })}
                           {isPast && (
                             <span className="ml-2 rounded-md bg-rose-500/25 px-1.5 py-0.5 text-[10px] font-bold uppercase text-rose-100">
-                              SLA
+                              Vencida
                             </span>
                           )}
                         </span>

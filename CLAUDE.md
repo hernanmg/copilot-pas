@@ -11,9 +11,9 @@ Este archivo da contexto global del workspace a Claude Code. Los detalles técni
 | Manual de producto | `docs/` | Qué es la solución, módulos, flujos, escenarios de demo |
 | Arquitectura | `docs/` | Capas, diagrama lógico, decisiones de diseño |
 | Cómo ejecutar | `README.md` (raíz) | Instalación, variables de entorno, URLs de demo |
-| API spec | Runtime: `http://localhost:4000/api-json` | Contratos de endpoints (Swagger/OpenAPI) |
+| API spec | `backend/src/modules/*/*.controller.ts` y sus `dto/` | Contratos de endpoints (Swagger **no** está configurado: `/api-json` da 404) |
 
-Antes de proponer cambios de API o de consumo en el front, leer el spec en `/api-json`.
+Antes de proponer cambios de API o de consumo en el front, leer el controller y los DTOs del módulo.
 
 ## Qué es el producto
 
@@ -52,7 +52,7 @@ cd frontend && npm run dev        # Web en puerto 3000
 - **Aseguradora** = catálogo dentro del tenant (no es un tenant). Un PAS trabaja con N aseguradoras.
 - **Póliza** → referencia Cliente + Aseguradora
 - **Siniestro** → referencia Póliza (la aseguradora se infiere por ahí)
-- **Regla crítica:** nunca mezclar datos entre tenants. El `tenantId` debe propagarse explícitamente en toda operación — no existe contexto global de tenant.
+- **Regla crítica:** nunca mezclar datos entre tenants. El `tenantId` sale del JWT (`@CurrentTenant()`), nunca de body/query/header, y debe propagarse explícitamente en toda operación — no existe contexto global de tenant. Todo ID recibido del cliente (`customerId`, `policyId`, `insurerId`, `conversationId`) se valida contra el tenant antes de leer o vincular.
 
 ## Contrato Front ↔ Back
 
@@ -60,9 +60,9 @@ cd frontend && npm run dev        # Web en puerto 3000
 |---|---|
 | Base URL | `NEXT_PUBLIC_API_BASE_URL` (default `http://localhost:4000`) |
 | Autenticación | JWT Bearer en header `Authorization` |
-| Multi-tenant | Header `x-tenant-id` en cada request |
+| Multi-tenant | Claim `tid` del JWT. El front todavía manda `x-tenant-id`, pero el backend lo ignora |
 | Formato de error | `{ statusCode, message, error }` |
-| Spec completo | `GET http://localhost:4000/api-json` |
+| Spec completo | No hay Swagger; ver controllers y DTOs |
 
 El frontend usa `lib/api.ts → apiFetch()` que adjunta automáticamente token y `x-tenant-id` desde sesión. Siempre usar `apiFetch` — nunca `fetch` directo.
 
@@ -73,20 +73,27 @@ La sesión del usuario se guarda en `sessionStorage` bajo la clave `copilot_segu
 **Funcional y demostratable.** El circuito completo (login → cartera → siniestros → asistente) puede recorrerse en una demo de 15-25 minutos con un PAS real.
 
 ### Módulos implementados
-- Auth (JWT stateless, sin Passport)
+- Auth (JWT stateless, sin Passport; `JwtAuthGuard` global vía `APP_GUARD`, excepciones con `@Public()`)
 - Tenants, Users, Producers
 - Customers, Insurers, Policies
 - Claims con intake flow (wizard Redis-backed, configurable por tenant)
 - Conversations (threads + mensajes, intake automático desde chat)
-- Orchestrator (clasificación de intención por keywords en español, sin LLM)
+- Orchestrator (clasificación y redacción de borradores con LLM — Ollama u OpenAI — y fallback a keywords/respuestas estáticas)
 - RAG (pgvector + LangChain, proveedores OpenAI u Ollama)
 - ProducerWorkflow (aprobaciones + tareas con SLA)
+- Import (carga masiva de clientes y pólizas por CSV)
 
 ### Pendiente / deuda técnica conocida
 - No hay tests configurados en ninguno de los dos repos (`@nestjs/testing` instalado pero sin scripts)
-- JWT guard no está aplicado globalmente — los controllers aceptan `tenantId` desde body/query directamente (riesgo de seguridad a resolver antes de producción)
-- El Orchestrator usa lookup de keywords estático, sin llamada LLM real todavía
-- No hay WhatsApp Business API integrada aún (el modelo de conversaciones ya lo soporta)
+- Los roles (`BROKER_ADMIN`, `PRODUCER`) se guardan pero no se aplican: cualquier usuario logueado puede crear usuarios de su tenant
+- `JWT_SECRET` tiene un valor por defecto en el código: definirlo siempre fuera de desarrollo, si no los tokens se pueden falsificar
+- No hay WhatsApp Business API integrada aún (el modelo de conversaciones ya lo soporta); `POST /orchestrator/whatsapp/webhook` es un stub público sin verificación de firma
+- Pólizas: no hay alta completa en la UI, solo póliza demo o CSV
+- Aprobaciones: se pueden decidir, pero ningún flujo las crea (solo vienen del seed)
+- Conocimiento (RAG): la UI solo carga un documento de ejemplo; documentos propios únicamente vía `POST /rag/index`
+- Sin pantalla de administración de usuarios ni adjuntos en siniestros
+- El asistente con Ollama local (`llama3.2`, sin GPU) tarda 20–40 s y redacta con errores; para uso real conviene un modelo en la nube (`OPENAI_API_KEY`, sin `OLLAMA_BASE_URL`) o uno local más grande con GPU
+- CORS solo admite `localhost`; no hay configuración de despliegue
 
 ## Visión y roadmap (sin compromiso de fecha)
 
@@ -95,7 +102,6 @@ La sesión del usuario se guarda en `sessionStorage` bajo la clave `copilot_segu
 - APIs por aseguradora (emisión, endosos, sincronización de siniestros)
 - Renovaciones automáticas sugeridas desde Policies
 - Reporting gerencial sobre base operativa
-- LLM real en Orchestrator (reemplazar lookup de keywords)
 - Control de versión de documentos en RAG (qué versión de condiciones se citó)
 
 ## Convenciones globales
@@ -104,4 +110,4 @@ La sesión del usuario se guarda en `sessionStorage` bajo la clave `copilot_segu
 - El idioma del código es **inglés** (nombres de variables, funciones, clases, comentarios en código).
 - La documentación de producto (docs/, READMEs) está en español.
 - Al sugerir nuevas features, considerar siempre el impacto en multi-tenancy.
-- Al modificar endpoints, verificar contra el spec Swagger antes de cambiar el consumo en frontend.
+- Al modificar endpoints, verificar controller y DTOs antes de cambiar el consumo en frontend.

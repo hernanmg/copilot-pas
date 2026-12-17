@@ -1,7 +1,7 @@
 /**
  * Warmup de modelos Ollama antes de la demo.
  * Envía 1 request a /orchestrator/chat (carga llama3.2 en RAM)
- * y 1 request a /rag/index con texto corto (carga mxbai-embed-large en RAM).
+ * y 1 request a /rag/retrieve (carga mxbai-embed-large en RAM). No escribe datos.
  *
  * Uso:
  *   cd backend
@@ -89,31 +89,22 @@ async function warmupOrchestrator(token: string): Promise<void> {
 }
 
 async function warmupEmbeddings(token: string): Promise<void> {
-  // Indexa un fragmento de texto corto para forzar la carga del modelo de embeddings.
-  const res = await fetch(`${BASE_URL}/rag/index`, {
+  // Una búsqueda alcanza para cargar el modelo, sin agregar documentos a la base.
+  const res = await fetch(`${BASE_URL}/rag/retrieve`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
       'x-tenant-id': TENANT_ID,
     },
-    body: JSON.stringify({
-      scope: 'GENERIC_KB',
-      sourceType: 'MANUAL_NOTE',
-      sourceRef: 'warmup-doc',
-      title: 'Sistema listo para demo',
-      locale: 'es-AR',
-      embeddingModel: EMBED_MODEL,
-      fullText:
-        'Copilot Seguros está listo para la demo. Este documento verifica que el modelo de embeddings está cargado y operativo.',
-    }),
+    body: JSON.stringify({ query: 'cobertura de granizo', filters: {}, topK: 1 }),
   });
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`rag/index (${res.status}): ${text}`);
+    throw new Error(`rag/retrieve (${res.status}): ${text}`);
   }
-  const data = (await res.json()) as { chunkCount: number };
-  console.log(`    ${data.chunkCount} chunk(s) indexados`);
+  const data = (await res.json()) as { chunks: unknown[] };
+  console.log(`    ${data.chunks.length} fragmento(s) encontrados`);
 }
 
 // ── Main ──────────────────────────────────────────────────────────────────

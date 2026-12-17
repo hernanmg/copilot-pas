@@ -81,7 +81,11 @@ These utility classes are defined in `app/globals.css` (not in Tailwind config):
 
 ### Multi-tenancy
 
-Every API call requires `x-tenant-id`. Many pages expose a visible "Tenant ID" input that overrides the session value — this is intentional for producer-side multi-tenant switching. Always pass `tenantId` as the third argument to `apiFetch` when a page has this input; leave it `undefined` to fall back to the session value.
+The backend takes the tenant from the JWT (`tid` claim) and ignores `x-tenant-id`. `apiFetch` still sends the header, but only logging in to another tenant switches tenants. Do not add "Tenant ID" inputs to pages.
+
+### User-facing text
+
+The audience is insurance brokers, not developers: never show endpoints, UUIDs, table names or raw codes such as `IN_REVIEW`. Use `lib/labels.ts` (`statusLabel`, `claimTypeLabel`, `taskTypeLabel`, `formatDateTime`, …) and add new codes there.
 
 ### Patterns to follow
 

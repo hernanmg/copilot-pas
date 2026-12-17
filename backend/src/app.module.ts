@@ -16,6 +16,7 @@ import { OrchestratorModule } from './modules/orchestrator/orchestrator.module';
 import { RagModule } from './modules/rag/rag.module';
 import { ProducerWorkflowModule } from './modules/producer-workflow/producer-workflow.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { ImportModule } from './modules/import/import.module';
 
 @Module({
   providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],
@@ -49,7 +50,8 @@ import { AuthModule } from './modules/auth/auth.module';
     ConversationsModule,
     OrchestratorModule,
     RagModule,
-    ProducerWorkflowModule
+    ProducerWorkflowModule,
+    ImportModule
   ]
 })
 export class AppModule {}

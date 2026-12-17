@@ -146,18 +146,12 @@ export default function ClaimIntakePage() {
 
   return (
     <div className="p-6 max-w-4xl mx-auto">
-      <h1 className="text-2xl font-semibold mb-2">Intake de siniestro</h1>
+      <h1 className="text-2xl font-semibold mb-2">Nuevo siniestro</h1>
       <p className="text-sm text-slate-400 mb-6">
-        Guarda el progreso en sesión (Redis) y al final crea un borrador de siniestro en base de datos.
+        Cargá los datos paso a paso. El progreso se guarda y al final se crea el siniestro.
       </p>
 
       <div className="border border-slate-800 rounded-lg p-4 bg-slate-900/30 mb-4">
-        <label className="block text-xs text-slate-400 mb-1">Tenant ID</label>
-        <input
-          value={tenantId}
-          onChange={(e) => setTenantId(e.target.value)}
-          className="w-full rounded-md bg-slate-950 border border-slate-800 px-3 py-2 text-sm outline-none focus:border-emerald-500"
-        />
 
         <div className="mt-3 flex gap-2">
           <button
@@ -165,7 +159,7 @@ export default function ClaimIntakePage() {
             disabled={loading}
             className="rounded-md bg-emerald-500 text-slate-900 px-4 py-2 text-sm font-semibold disabled:opacity-50"
           >
-            Iniciar wizard
+            Iniciar carga guiada
           </button>
           {view && (
             <button
@@ -183,7 +177,7 @@ export default function ClaimIntakePage() {
 
       {!view && (
         <div className="text-sm text-slate-400">
-          Tip: necesitás un cliente y una póliza existentes. Podés crearlos desde el CRM o usar los datos demo cargados en la base.
+          Tip: necesitás un cliente y una póliza existentes. Podés crearlos desde Clientes y Pólizas.
         </div>
       )}
 
@@ -193,7 +187,6 @@ export default function ClaimIntakePage() {
             <div className="text-sm font-semibold">
               Paso {view.step}: {view.title}
             </div>
-            <div className="text-xs text-slate-400 font-mono">{view.sessionId}</div>
           </div>
           <div className="p-4 bg-slate-950">
             {view.questions.length > 0 ? (
@@ -210,7 +203,7 @@ export default function ClaimIntakePage() {
                         <option value="">Seleccioná un cliente…</option>
                         {customers.map((c) => (
                           <option key={c.id} value={c.id}>
-                            {c.fullName} ({c.id.slice(0, 8)}…)
+                            {c.fullName}
                           </option>
                         ))}
                       </select>
@@ -255,9 +248,6 @@ export default function ClaimIntakePage() {
               </div>
             )}
 
-            <div className="mt-4 text-xs text-slate-500">
-              Estado (debug): <pre className="mt-2 whitespace-pre-wrap">{JSON.stringify(view.state, null, 2)}</pre>
-            </div>
           </div>
         </div>
       )}

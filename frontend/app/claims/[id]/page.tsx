@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { DEFAULT_TENANT_ID, readSession } from "@/lib/session";
+import { claimEventDetail, claimEventTitle, claimTypeLabel, formatDateTime, statusLabel } from "@/lib/labels";
 
 const STATUSES = ["DRAFT", "SUBMITTED", "IN_REVIEW", "APPROVED", "REJECTED", "CLOSED"] as const;
 
@@ -115,17 +116,9 @@ export default function ClaimDetailPage() {
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white md:text-3xl">
             Siniestro
           </h1>
-          <p className="mt-1 font-mono text-xs text-slate-500">{id || "—"}</p>
+          <p className="mt-1 font-mono text-xs text-slate-500">{id ? id.slice(0, 8) : "—"}</p>
         </div>
         <div className="card-surface w-full max-w-sm shrink-0 p-4">
-          <label className="block text-[11px] font-medium uppercase tracking-wide text-slate-500">
-            Tenant ID
-          </label>
-          <input
-            value={tenantId}
-            onChange={(e) => setTenantId(e.target.value)}
-            className="input-producer mt-1 w-full"
-          />
           <div className="mt-3 flex flex-wrap gap-3">
             <button
               type="button"
@@ -157,11 +150,11 @@ export default function ClaimDetailPage() {
               <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                 <div>
                   <dt className="text-[11px] uppercase text-slate-500">Tipo</dt>
-                  <dd className="text-slate-100">{c.type}</dd>
+                  <dd className="text-slate-100">{claimTypeLabel(c.type)}</dd>
                 </div>
                 <div>
                   <dt className="text-[11px] uppercase text-slate-500">Estado actual</dt>
-                  <dd className="text-slate-100">{c.status}</dd>
+                  <dd className="text-slate-100">{statusLabel("claim", c.status)}</dd>
                 </div>
                 <div className="sm:col-span-2">
                   <dt className="text-[11px] uppercase text-slate-500">Relato</dt>
@@ -170,7 +163,7 @@ export default function ClaimDetailPage() {
                 <div>
                   <dt className="text-[11px] uppercase text-slate-500">Fecha del hecho</dt>
                   <dd className="text-slate-300">
-                    {c.eventDatetime ? new Date(c.eventDatetime).toLocaleString() : "—"}
+                    {formatDateTime(c.eventDatetime)}
                   </dd>
                 </div>
                 <div>
@@ -180,11 +173,10 @@ export default function ClaimDetailPage() {
                 <div>
                   <dt className="text-[11px] uppercase text-slate-500">Póliza</dt>
                   <dd className="space-y-1">
-                    <div className="font-mono text-xs text-slate-400">{c.policyId}</div>
                     {data?.policy ? (
                       <div className="text-xs text-slate-400">
                         <span className="font-mono text-emerald-300/90">{data.policy.policyNumber}</span>{" "}
-                        <span className="text-slate-500">·</span> {data.policy.status}{" "}
+                        <span className="text-slate-500">·</span> {statusLabel("policy", data.policy.status)}{" "}
                         <span className="text-slate-500">·</span> {data.policy.startDate} → {data.policy.endDate}
                       </div>
                     ) : null}
@@ -234,7 +226,7 @@ export default function ClaimDetailPage() {
                 >
                   {STATUSES.map((s) => (
                     <option key={s} value={s}>
-                      {s}
+                      {statusLabel("claim", s)}
                     </option>
                   ))}
                 </select>
@@ -263,7 +255,7 @@ export default function ClaimDetailPage() {
               onClick={() => applyPatch({ requiresHumanReview: reviewFlag })}
               className="rounded-lg border border-slate-600 px-4 py-2 text-sm text-slate-200 hover:bg-slate-800 disabled:opacity-40"
             >
-              Guardar bandera de revisión
+              Guardar revisión
             </button>
           </div>
 
@@ -275,14 +267,14 @@ export default function ClaimDetailPage() {
               {(data?.events ?? []).map((ev) => (
                 <li key={ev.id} className="px-4 py-3 text-sm">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="font-medium text-emerald-300/95">{ev.type}</span>
+                    <span className="font-medium text-emerald-300/95">{claimEventTitle(ev.type)}</span>
                     <span className="text-xs text-slate-500">
-                      {new Date(ev.createdAt).toLocaleString()}
+                      {formatDateTime(ev.createdAt)}
                     </span>
                   </div>
-                  <pre className="mt-2 max-h-40 overflow-auto rounded-lg bg-slate-950/60 p-2 font-mono text-[11px] text-slate-400">
-                    {JSON.stringify(ev.payload, null, 2)}
-                  </pre>
+                  {claimEventDetail(ev.type, ev.payload) && (
+                    <p className="mt-1 text-sm text-slate-400">{claimEventDetail(ev.type, ev.payload)}</p>
+                  )}
                 </li>
               ))}
               {(data?.events ?? []).length === 0 && (

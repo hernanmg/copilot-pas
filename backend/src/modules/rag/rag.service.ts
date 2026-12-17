@@ -31,12 +31,23 @@ export class RagService implements IRagService {
     });
   }
 
+  /**
+   * Single source of truth for the embedding model, so documents are always
+   * searched with the same model that indexed them.
+   */
+  private resolveEmbeddingModel(requested?: string): string {
+    const provider = (process.env.RAG_EMBEDDINGS_PROVIDER || 'OPENAI').toUpperCase();
+    if (provider === 'OLLAMA') {
+      return process.env.OLLAMA_EMBED_MODEL || requested || 'mxbai-embed-large';
+    }
+    return requested || process.env.RAG_EMBEDDING_MODEL || 'text-embedding-3-small';
+  }
+
   private getEmbeddings(model: string): EmbeddingsLike {
     const provider = (process.env.RAG_EMBEDDINGS_PROVIDER || 'OPENAI').toUpperCase();
     if (provider === 'OLLAMA') {
       const baseUrl = process.env.OLLAMA_BASE_URL || 'http://localhost:11434';
-      const ollamaModel = process.env.OLLAMA_EMBED_MODEL || model || 'mxbai-embed-large';
-      return new OllamaEmbeddings({ baseUrl, model: ollamaModel });
+      return new OllamaEmbeddings({ baseUrl, model });
     }
 
     const apiKey = process.env.OPENAI_API_KEY;
@@ -49,7 +60,8 @@ export class RagService implements IRagService {
   }
 
   async indexDocument(input: RagIndexDocumentInput): Promise<RagIndexDocumentResult> {
-    const embeddings = this.getEmbeddings(input.embeddingModel);
+    const embeddingModel = this.resolveEmbeddingModel(input.embeddingModel);
+    const embeddings = this.getEmbeddings(embeddingModel);
 
     const started = Date.now();
     const contentSha256 = createHash('sha256').update(input.fullText, 'utf8').digest('hex');
@@ -118,7 +130,7 @@ export class RagService implements IRagService {
             documentId,
             i,
             chunks[i],
-            input.embeddingModel,
+            embeddingModel,
             embeddingDimensions,
             embeddingLiteral,
             JSON.stringify({}),
@@ -157,13 +169,7 @@ export class RagService implements IRagService {
     if (!input.filters?.tenantId) {
       this.logger.warn('retrieve() sin tenantId — rechazado a nivel orquestador en prod');
     }
-    const provider = (process.env.RAG_EMBEDDINGS_PROVIDER || 'OPENAI').toUpperCase();
-    const embeddingModel =
-      input.embeddingModel ??
-      (provider === 'OLLAMA'
-        ? process.env.OLLAMA_EMBED_MODEL
-        : process.env.RAG_EMBEDDING_MODEL) ??
-      'text-embedding-3-small';
+    const embeddingModel = this.resolveEmbeddingModel(input.embeddingModel);
     const embeddings = this.getEmbeddings(embeddingModel);
     const queryVector = await embeddings.embedQuery(input.query);
 

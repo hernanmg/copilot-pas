@@ -46,6 +46,8 @@ export class ConversationsService {
   }
 
   async create(tenantId: string, dto: CreateConversationDto): Promise<Conversation> {
+    if (dto.customerId) await this.findTenantCustomer(tenantId, dto.customerId);
+
     const partial: DeepPartial<Conversation> = {
       tenant: { id: tenantId } as any,
       channel: dto.channel ?? 'whatsapp',
@@ -75,18 +77,27 @@ export class ConversationsService {
       if (dto.customerId === null) {
         conv.customer = null as any;
       } else {
-        const cust = await this.customersRepo.findOne({
-          where: { id: dto.customerId, tenant: { id: tenantId } as any },
-        });
-        if (!cust) throw new NotFoundException('Cliente no encontrado en este tenant');
-        conv.customer = cust;
+        conv.customer = await this.findTenantCustomer(tenantId, dto.customerId);
       }
     }
 
     return this.conversationsRepo.save(conv);
   }
 
-  messages(conversationId: string): Promise<Message[]> {
+  private async findTenantCustomer(tenantId: string, customerId: string): Promise<Customer> {
+    const customer = await this.customersRepo.findOne({
+      where: { id: customerId, tenant: { id: tenantId } as any },
+    });
+    if (!customer) throw new NotFoundException('Cliente no encontrado en este tenant');
+    return customer;
+  }
+
+  async messages(tenantId: string, conversationId: string): Promise<Message[]> {
+    const belongsToTenant = await this.conversationsRepo.exist({
+      where: { id: conversationId, tenant: { id: tenantId } as any },
+    });
+    if (!belongsToTenant) throw new NotFoundException('Conversación no encontrada');
+
     return this.messagesRepo.find({
       where: { conversation: { id: conversationId } as any },
       order: { createdAt: 'ASC' },

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { DEFAULT_TENANT_ID, readSession } from "@/lib/session";
+import { formatDateTime, statusLabel } from "@/lib/labels";
 
 type ClaimDraft = {
   id: string;
@@ -82,8 +83,6 @@ function ClaimDraftsInner() {
         </div>
 
         <div className="card-surface w-full max-w-sm shrink-0 p-4">
-          <label className="block text-[11px] font-medium uppercase tracking-wide text-slate-500">Tenant ID</label>
-          <input value={tenantId} onChange={(e) => setTenantId(e.target.value)} className="input-producer mt-1 w-full" />
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <button type="button" onClick={load} className="text-sm text-emerald-400 hover:text-emerald-300">
               Recargar
@@ -92,12 +91,12 @@ function ClaimDraftsInner() {
               ← Siniestros
             </Link>
             <Link href="/claims/intake/config" className="text-sm text-violet-300 hover:text-violet-200">
-              Config. intake
+              Configurar datos
             </Link>
           </div>
           <label className="mt-3 flex items-center gap-2 text-xs text-slate-400">
             <input type="checkbox" checked={onlyPending} onChange={(e) => setOnlyPending(e.target.checked)} />
-            Solo pendientes (DRAFT con faltantes)
+            Solo los que tienen datos pendientes
           </label>
         </div>
       </div>
@@ -132,7 +131,7 @@ function ClaimDraftsInner() {
               {filtered.map((d) => (
                 <tr key={d.id} className="hover:bg-slate-800/30">
                   <td className="px-4 py-2">
-                    <span className="inline-flex rounded-md bg-slate-800/80 px-2 py-0.5 text-xs">{d.status}</span>
+                    <span className="inline-flex rounded-md bg-slate-800/80 px-2 py-0.5 text-xs">{statusLabel("draft", d.status)}</span>
                   </td>
                   <td className="px-4 py-2">
                     {(d.missingFields ?? []).length > 0 ? (
@@ -152,7 +151,7 @@ function ClaimDraftsInner() {
                   <td className="px-4 py-2 font-mono text-xs text-slate-500">
                     {d.sourceConversationId ? `${d.sourceConversationId.slice(0, 8)}…` : "—"}
                   </td>
-                  <td className="px-4 py-2 text-slate-400">{new Date(d.updatedAt).toLocaleString()}</td>
+                  <td className="px-4 py-2 text-slate-400">{formatDateTime(d.updatedAt)}</td>
                   <td className="px-4 py-2">
                     <Link href={`/claims/drafts/${d.id}`} className="text-xs font-semibold text-sky-400 hover:text-sky-300">
                       Abrir
@@ -161,7 +160,7 @@ function ClaimDraftsInner() {
                       <>
                         <span className="mx-2 text-slate-700">·</span>
                         <Link href={`/claims/${d.convertedClaimId}`} className="text-xs text-slate-300 hover:text-white">
-                          Ver claim
+                          Ver siniestro
                         </Link>
                       </>
                     ) : null}

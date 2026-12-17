@@ -16,6 +16,11 @@ export type GeneratedResponse = {
   suggestedNextQuestions: string[];
 };
 
+export type ConversationTurn = {
+  speaker: 'ASEGURADO' | 'PRODUCTOR';
+  text: string;
+};
+
 type Agent = ClassifiedIntent['agent'];
 
 // ---------------------------------------------------------------------------
@@ -25,99 +30,87 @@ type Agent = ClassifiedIntent['agent'];
 const VALID_INTENTS = new Set<string>([
   'sales', 'support', 'policy_analysis', 'claim_intake', 'admin', 'unknown',
 ]);
-const VALID_AGENTS = new Set<string>([
-  'COMMERCIAL', 'SUPPORT', 'POLICY_ANALYST', 'CLAIMS', 'ADMIN',
-]);
+
+const AGENT_BY_INTENT: Record<ClassifiedIntent['intent'], Agent> = {
+  claim_intake: 'CLAIMS',
+  policy_analysis: 'POLICY_ANALYST',
+  sales: 'COMMERCIAL',
+  admin: 'ADMIN',
+  support: 'SUPPORT',
+  unknown: 'SUPPORT',
+};
 
 // ---------------------------------------------------------------------------
 // System prompts
 // ---------------------------------------------------------------------------
 
 const CLASSIFY_SYSTEM = `\
-Sos un clasificador de intenciones para Copilot Seguros, un copilot para productores asesores de \
-seguros argentinos (PAS).
+Clasificá el tema de una conversación entre un asegurado y su productor de seguros.
+- claim_intake: hubo un daño, choque, robo, rotura, granizo o accidente.
+- policy_analysis: pregunta qué cubre o hasta cuándo vale su póliza, sin daño ocurrido.
+- sales: quiere cotizar o contratar un seguro nuevo.
+- admin: usuarios o acceso al sistema.
+- support: cualquier otra cosa.
+- unknown: no se entiende.
 
-Clasificá el mensaje en exactamente uno de estos intents y asignale el agente correspondiente:
+Respondé SOLO con JSON: {"intent":"<tema>"}`;
 
-intent            | cuándo usarlo                                                             | agent
-------------------|---------------------------------------------------------------------------|----------------
-claim_intake      | el usuario reporta o consulta sobre un siniestro, accidente, robo o daño  | CLAIMS
-policy_analysis   | consulta sobre cobertura, condiciones, póliza, suma asegurada, vigencia   | POLICY_ANALYST
-sales             | cotización, precio, nuevo seguro, contratación                            | COMMERCIAL
-admin             | gestión de usuarios, configuración, acceso al sistema                     | ADMIN
-support           | cualquier otra consulta, seguimiento, dudas generales                     | SUPPORT
-unknown           | mensaje vacío o completamente incomprensible                              | SUPPORT
-
-Reglas:
-- Si el mensaje mezcla intents, elegí el más urgente: claim > policy > sales > admin > support.
-- Respondé SOLO con JSON válido, sin texto adicional.
-
-Formato exacto: {"intent":"<intent>","agent":"<agent>"}`;
-
-const AGENT_SYSTEMS: Record<Agent, string> = {
-  CLAIMS: `\
-Sos el asistente de siniestros del productor de seguros. Tu objetivo es ayudar al productor a \
-relevar rápidamente los datos clave del hecho para iniciar el trámite.
-
-Si hay contexto indexado, usalo para complementar la respuesta (ej: condiciones de cobertura \
-relevantes al tipo de siniestro reportado).
-
-Generá:
-- draftMessages: 1 o 2 mensajes que el PRODUCTOR puede enviar al ASEGURADO para recopilar \
-información del siniestro. Tono empático y profesional, en español rioplatense.
-- suggestedNextQuestions: 3 o 4 preguntas concretas para el seguimiento inmediato.
-
-Respondé SOLO con JSON válido:
-{"draftMessages":["...","..."],"suggestedNextQuestions":["...","...","...","..."]}`,
-
-  POLICY_ANALYST: `\
-Sos el analista de pólizas del productor. Ayudás a resolver dudas de cobertura con precisión.
-
-Si hay contexto indexado, basate en él para responder. Citá o parafraseá el contexto cuando \
-corresponda. Si no hay contexto, invitá al asegurado a compartir la póliza o especificar la duda.
-
-Generá:
-- draftMessages: 1 o 2 mensajes que el PRODUCTOR puede enviar al ASEGURADO. Tono técnico pero claro.
-- suggestedNextQuestions: 3 o 4 preguntas para clarificar o profundizar la consulta.
-
-Respondé SOLO con JSON válido:
-{"draftMessages":["...","..."],"suggestedNextQuestions":["...","...","...","..."]}`,
-
-  COMMERCIAL: `\
-Sos el asistente comercial del productor. Ayudás a avanzar en cotizaciones y nuevas contrataciones.
-
-Generá:
-- draftMessages: 1 o 2 mensajes que el PRODUCTOR puede enviar al PROSPECTO para avanzar en la \
-cotización. Tono proactivo y comercial, en español rioplatense.
-- suggestedNextQuestions: 3 o 4 preguntas para calificar el riesgo mínimo necesario para cotizar.
-
-Respondé SOLO con JSON válido:
-{"draftMessages":["...","..."],"suggestedNextQuestions":["...","...","...","..."]}`,
-
-  SUPPORT: `\
-Sos el asistente de soporte del productor. Respondés consultas generales aprovechando el \
-knowledge base disponible.
-
-Si hay contexto indexado, citalo o usalo para fundamentar la respuesta.
-
-Generá:
-- draftMessages: 1 mensaje útil y orientativo que el PRODUCTOR puede compartir o usar como guía.
-- suggestedNextQuestions: 3 o 4 preguntas o acciones sugeridas para avanzar.
-
-Respondé SOLO con JSON válido:
-{"draftMessages":["..."],"suggestedNextQuestions":["...","...","...","..."]}`,
-
-  ADMIN: `\
-Sos el asistente de administración del productor. Ayudás con configuración, usuarios y acceso \
-al sistema.
-
-Generá:
-- draftMessages: 1 mensaje orientativo sobre la acción a realizar.
-- suggestedNextQuestions: 2 o 3 preguntas para precisar la necesidad administrativa.
-
-Respondé SOLO con JSON válido:
-{"draftMessages":["..."],"suggestedNextQuestions":["...","...","..."]}`,
+/** What each agent is about and which facts are worth asking for. */
+const AGENT_TOPICS: Record<Agent, string> = {
+  CLAIMS:
+    'Tema: siniestro. Tono empático. Datos útiles para la denuncia: qué pasó, cuándo, dirección, daños, fotos y si hubo heridos.',
+  POLICY_ANALYST:
+    'Tema: consulta de póliza. Tono claro. Basate en el contexto si lo hay. Datos útiles: compañía, número de póliza y qué cobertura quiere revisar.',
+  COMMERCIAL:
+    'Tema: cotización. Datos útiles para cotizar: qué quiere asegurar, año y modelo, patente, uso, dónde se guarda, cobertura deseada y DNI del titular.',
+  SUPPORT: 'Tema: consulta general. Usá el contexto si ayuda a responder.',
+  ADMIN: 'Tema: administración del sistema. Datos útiles: qué usuario o permiso necesita gestionar.',
 };
+
+/**
+ * Small local models write slowly, so follow-up questions are requested only
+ * when the caller shows them.
+ */
+function buildGenerateSystem(agent: Agent, withQuestions: boolean): string {
+  const shape = withQuestions
+    ? '{"knownFacts":["..."],"draftMessages":["..."],"suggestedNextQuestions":["...","..."]}'
+    : '{"knownFacts":["..."],"draftMessages":["..."]}';
+  return `\
+Sos el asistente de un productor de seguros argentino. Escribís el próximo mensaje que el PRODUCTOR le manda al ASEGURADO.
+${AGENT_TOPICS[agent]}
+
+Pasos:
+1. knownFacts: anotá los datos que el ASEGURADO ya dio.
+2. draftMessages: un solo mensaje breve (2 o 3 oraciones). Primero respondé lo que preguntó, después confirmá lo que ya dijo y pedí solo UN dato que falte. Nunca preguntes algo que esté en knownFacts.
+${withQuestions ? '3. suggestedNextQuestions: otros datos que faltan, como preguntas cortas.\n' : ''}\
+Español rioplatense con voseo (podés, tenés, mandame). No inventes coberturas, montos ni plazos. Si no sabés algo, decí que lo vas a confirmar.
+
+Respondé SOLO con JSON: ${shape}`;
+}
+
+const CLASSIFY_SCHEMA = {
+  type: 'object',
+  properties: { intent: { type: 'string', enum: [...VALID_INTENTS] } },
+  required: ['intent'],
+};
+
+function buildGenerateSchema(withQuestions: boolean): object {
+  const strings = (minItems: number, maxItems: number) => ({
+    type: 'array',
+    items: { type: 'string' },
+    minItems,
+    maxItems,
+  });
+  return {
+    type: 'object',
+    properties: {
+      knownFacts: strings(0, 5),
+      draftMessages: strings(1, 1),
+      ...(withQuestions ? { suggestedNextQuestions: strings(2, 3) } : {}),
+    },
+    required: ['knownFacts', 'draftMessages', ...(withQuestions ? ['suggestedNextQuestions'] : [])],
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Static fallbacks — used when no LLM is configured or any call fails
@@ -155,7 +148,8 @@ const FALLBACK_QUESTIONS: Record<Agent, string[]> = {
 type ChatMessage = { role: string; content: string };
 
 interface LlmCaller {
-  call(messages: ChatMessage[]): Promise<string>;
+  /** `schema` constrains the output where the provider supports it (Ollama). */
+  call(messages: ChatMessage[], schema: object): Promise<string>;
 }
 
 function makeOpenAiCaller(
@@ -173,14 +167,27 @@ function makeOpenAiCaller(
   };
 }
 
-function makeOllamaCaller(baseUrl: string, model: string): LlmCaller {
+function makeOllamaCaller(
+  baseUrl: string,
+  model: string,
+  options: { temperature: number; num_predict: number },
+): LlmCaller {
   const endpoint = `${baseUrl.replace(/\/$/, '')}/api/chat`;
   return {
-    async call(messages) {
+    async call(messages, schema) {
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model, messages, stream: false }),
+        body: JSON.stringify({
+          model,
+          messages,
+          stream: false,
+          format: schema,
+          // Keep the model loaded between messages: a cold start takes over a minute.
+          keep_alive: process.env.OLLAMA_KEEP_ALIVE || '30m',
+          // Same num_ctx on every call, otherwise Ollama reloads the model.
+          options: { ...options, num_ctx: 4096 },
+        }),
       });
       if (!res.ok) {
         throw new Error(`Ollama HTTP ${res.status}: ${await res.text()}`);
@@ -194,6 +201,12 @@ function makeOllamaCaller(baseUrl: string, model: string): LlmCaller {
 // Some models wrap JSON in markdown fences — strip them before parsing.
 function stripJsonFences(text: string): string {
   return text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+}
+
+/** Whole thread when available; otherwise the message as a single customer turn. */
+function formatConversation(message: string, history: ConversationTurn[]): string {
+  if (history.length === 0) return `ASEGURADO: ${message}`;
+  return history.map((t) => `${t.speaker}: ${t.text}`).join('\n');
 }
 
 // ---------------------------------------------------------------------------
@@ -213,8 +226,8 @@ export class LlmService {
     if (ollamaBase) {
       const classifyModelName = process.env.ORCHESTRATOR_CLASSIFY_MODEL ?? 'llama3.2';
       const generateModelName = process.env.ORCHESTRATOR_GENERATE_MODEL ?? 'llama3.2';
-      this.classifyCaller = makeOllamaCaller(ollamaBase, classifyModelName);
-      this.generateCaller = makeOllamaCaller(ollamaBase, generateModelName);
+      this.classifyCaller = makeOllamaCaller(ollamaBase, classifyModelName, { temperature: 0, num_predict: 60 });
+      this.generateCaller = makeOllamaCaller(ollamaBase, generateModelName, { temperature: 0.3, num_predict: 400 });
       this.logger.log(
         `LlmService — provider: Ollama (${ollamaBase}), classify: ${classifyModelName}, generate: ${generateModelName}`,
       );
@@ -253,44 +266,35 @@ export class LlmService {
                 ? 'support'
                 : 'unknown';
 
-    const agent: Agent =
-      intent === 'claim_intake'
-        ? 'CLAIMS'
-        : intent === 'policy_analysis'
-          ? 'POLICY_ANALYST'
-          : intent === 'sales'
-            ? 'COMMERCIAL'
-            : intent === 'admin'
-              ? 'ADMIN'
-              : 'SUPPORT';
-
-    return { intent, agent };
+    return { intent, agent: AGENT_BY_INTENT[intent] };
   }
 
   // -------------------------------------------------------------------------
   // Public API
   // -------------------------------------------------------------------------
 
-  async classifyIntent(message: string): Promise<ClassifiedIntent> {
+  async classifyIntent(message: string, history: ConversationTurn[] = []): Promise<ClassifiedIntent> {
     if (!this.classifyCaller) return this.classifyByKeywords(message);
 
     try {
-      const raw = await this.classifyCaller.call([
-        { role: 'system', content: CLASSIFY_SYSTEM },
-        { role: 'user', content: message },
-      ]);
+      const conversation = formatConversation(message, history.slice(-6));
+      const raw = await this.classifyCaller.call(
+        [
+          { role: 'system', content: CLASSIFY_SYSTEM },
+          { role: 'user', content: `${conversation}\n\n¿Cuál es el tema?` },
+        ],
+        CLASSIFY_SCHEMA,
+      );
       const text = stripJsonFences(raw);
-      const parsed = JSON.parse(text) as { intent?: unknown; agent?: unknown };
+      const parsed = JSON.parse(text) as { intent?: unknown };
 
-      if (!VALID_INTENTS.has(parsed.intent as string) || !VALID_AGENTS.has(parsed.agent as string)) {
-        this.logger.warn(`LLM devolvió intent/agent inesperado: ${text} — fallback a keywords`);
+      if (!VALID_INTENTS.has(parsed.intent as string)) {
+        this.logger.warn(`LLM devolvió intent inesperado: ${text} — fallback a keywords`);
         return this.classifyByKeywords(message);
       }
 
-      return {
-        intent: parsed.intent as ClassifiedIntent['intent'],
-        agent: parsed.agent as Agent,
-      };
+      const intent = parsed.intent as ClassifiedIntent['intent'];
+      return { intent, agent: AGENT_BY_INTENT[intent] };
     } catch (err) {
       this.logger.warn(`classifyIntent error: ${(err as Error).message} — fallback a keywords`);
       return this.classifyByKeywords(message);
@@ -301,7 +305,9 @@ export class LlmService {
     message: string,
     agent: Agent,
     chunks: RetrievedChunk[],
+    history: ConversationTurn[] = [],
   ): Promise<GeneratedResponse> {
+    const withQuestions = history.length === 0;
     if (!this.generateCaller) {
       return {
         draftMessages: FALLBACK_DRAFTS[agent],
@@ -317,10 +323,16 @@ export class LlmService {
               .join('\n\n')}\n=== Fin contexto ===\n\n`
           : '';
 
-      const raw = await this.generateCaller.call([
-        { role: 'system', content: AGENT_SYSTEMS[agent] },
-        { role: 'user', content: `${contextBlock}Mensaje: ${message}` },
-      ]);
+      const raw = await this.generateCaller.call(
+        [
+          { role: 'system', content: buildGenerateSystem(agent, withQuestions) },
+          {
+            role: 'user',
+            content: `${contextBlock}Conversación:\n${formatConversation(message, history)}\n\nEscribí el próximo mensaje del PRODUCTOR.`,
+          },
+        ],
+        buildGenerateSchema(withQuestions),
+      );
       const text = stripJsonFences(raw);
       const parsed = JSON.parse(text) as {
         draftMessages?: unknown;

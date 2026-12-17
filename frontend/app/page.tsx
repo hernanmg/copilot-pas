@@ -3,8 +3,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
-import { API_BASE, apiFetch } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 import { DEFAULT_TENANT_ID, readSession } from "@/lib/session";
+import { statusLabel } from "@/lib/labels";
 
 type ConversationRow = {
   id: string;
@@ -204,7 +205,7 @@ export default function HomePage() {
         kind: "chat",
         id: c.id,
         label: c.topic?.trim() || `Chat ${c.channel || "—"}`,
-        sub: (c.status || "—").toUpperCase(),
+        sub: statusLabel("conversation", c.status),
         at,
       });
     }
@@ -214,7 +215,7 @@ export default function HomePage() {
         kind: "claim",
         id: cl.id,
         label: cl.type || "Siniestro",
-        sub: `${cl.status || "—"}${cl.externalClaimNumber ? ` · ${cl.externalClaimNumber}` : ""}`,
+        sub: `${statusLabel("claim", cl.status)}${cl.externalClaimNumber ? ` · ${cl.externalClaimNumber}` : ""}`,
         at,
       });
     }
@@ -250,13 +251,6 @@ export default function HomePage() {
           <h1 className="mt-2 text-4xl font-bold tracking-tight text-white md:text-5xl">{greeting}</h1>
           <p className="mt-3 text-base capitalize text-slate-300">{dateLabel}</p>
         </div>
-        <div className="float-card float-card-muted max-w-md shrink-0 p-5 text-sm text-slate-300">
-          <div className="kpi-label text-slate-500">Entorno</div>
-          <div className="mt-2 font-mono text-[13px] text-emerald-200/90">{API_BASE}</div>
-          <div className="mt-3 border-t border-slate-700/50 pt-3 font-mono text-[11px] text-slate-500">
-            tenant {tenantId}
-          </div>
-        </div>
       </header>
 
       {error && (
@@ -280,7 +274,7 @@ export default function HomePage() {
       <SectionBlock
         kicker="Salud del negocio"
         title="Indicadores en vivo"
-        subtitle="Clientes, canales, cartera, revisiones de siniestros y colas operativas (aprobaciones y SLA) alimentadas por el backend."
+        subtitle="Clientes, canales, cartera, revisiones de siniestros, aprobaciones y vencimientos."
       >
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-4">
           <KpiCardFloat
@@ -322,7 +316,7 @@ export default function HomePage() {
           <KpiCardFloat
             title="Revisión humana"
             value={loading ? "—" : kpis.humanReview}
-            hint="Claims marcados"
+            hint="Siniestros marcados"
             href="/claims?needsReview=1"
           />
           <KpiCardFloat
@@ -332,16 +326,16 @@ export default function HomePage() {
             href="/approvals"
           />
           <KpiCardFloat
-            title="SLA vencido"
+            title="Tareas vencidas"
             value={loading ? "—" : m.slaOverdue}
-            hint="Tareas fuera de fecha"
+            hint="Fuera de fecha"
             href="/tasks?overdue=1"
             tone={m.slaOverdue > 0 ? "danger" : "default"}
           />
           <KpiCardFloat
             title="Tareas abiertas"
             value={loading ? "—" : m.openTasks}
-            hint="OPEN + en curso"
+            hint="Abiertas y en curso"
             href="/tasks"
           />
         </div>
@@ -350,7 +344,7 @@ export default function HomePage() {
       <SectionBlock
         kicker="Acceso rápido"
         title="Operación diaria"
-        subtitle="Saltá a las herramientas que usa el PAS en producción."
+        subtitle="Accesos directos a las herramientas de todos los días."
       >
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <QuickLink
@@ -359,14 +353,14 @@ export default function HomePage() {
             desc="Bandeja tipo WhatsApp y borradores"
             accent="emerald"
           />
-          <QuickLink href="/claims" title="Siniestros" desc="Intake y tablero" accent="sky" />
+          <QuickLink href="/claims" title="Siniestros" desc="Ingreso y seguimiento" accent="sky" />
           <QuickLink href="/approvals" title="Aprobaciones" desc="Cotizaciones y endosos" accent="amber" />
           <QuickLink href="/tasks" title="Tareas / SLA" desc="Seguimiento con vencimiento" accent="rose" />
           <QuickLink href="/customers" title="Clientes" desc="Búsqueda en cartera" accent="teal" />
           <QuickLink href="/policies" title="Pólizas" desc="Cartera y renovaciones" accent="emerald" />
-          <QuickLink href="/agents" title="Agentes" desc="Orquestador" accent="violet" />
-          <QuickLink href="/rag" title="Conocimiento" desc="Estadísticas RAG" accent="violet" />
-          <QuickLink href="/claims/intake" title="Nuevo intake" desc="Wizard guiado" accent="cyan" />
+          <QuickLink href="/agents" title="Asistente" desc="Probar respuestas" accent="violet" />
+          <QuickLink href="/rag" title="Conocimiento" desc="Documentos de la agencia" accent="violet" />
+          <QuickLink href="/claims/intake" title="Nuevo siniestro" desc="Carga guiada" accent="cyan" />
         </div>
       </SectionBlock>
 
@@ -433,11 +427,7 @@ export default function HomePage() {
           <div className="card-surface sticky top-24 space-y-4 p-6">
             <h3 className="text-base font-bold text-white">Seguimiento</h3>
             <p className="text-sm leading-relaxed text-slate-400">
-              Las métricas de <strong className="text-slate-200">aprobaciones</strong> y{" "}
-              <strong className="text-slate-200">SLA</strong> vienen de tablas en Postgres (
-              <code className="rounded bg-slate-800 px-1 text-[11px]">approval_requests</code>,{" "}
-              <code className="rounded bg-slate-800 px-1 text-[11px]">tasks</code>) expuestas por el
-              API Nest.
+              Qué mirar primero cada día.
             </p>
             <ul className="space-y-2 text-sm text-slate-300">
               <li className="flex gap-2">
@@ -480,7 +470,6 @@ export default function HomePage() {
                 className="flex flex-wrap items-baseline justify-between gap-2 py-3 first:pt-0"
               >
                 <span className="font-semibold text-slate-100">{c.fullName || "Sin nombre"}</span>
-                <span className="font-mono text-[11px] text-slate-500">{c.id.slice(0, 8)}…</span>
               </li>
             ))}
           </ul>
@@ -495,7 +484,7 @@ export default function HomePage() {
           </div>
           {!loading && policies.length === 0 && (
             <p className="mt-6 text-sm text-slate-500">
-              Creá una póliza demo desde el intake o el endpoint de demo del backend.
+              No hay pólizas cargadas.
             </p>
           )}
           <ul className="mt-6 divide-y divide-slate-800/90">
@@ -508,7 +497,7 @@ export default function HomePage() {
                   {p.policyNumber || "—"}
                 </span>
                 <span className="text-sm text-slate-400">
-                  {(p.status || "—").toUpperCase()}
+                  {statusLabel("policy", p.status)}
                   {p.endDate ? ` · vence ${p.endDate}` : ""}
                 </span>
               </li>
@@ -585,7 +574,7 @@ const HELP_NAV_SECTIONS = [
   },
   {
     label: "Inbox",
-    desc: "Bandeja de conversaciones con clientes por WhatsApp y otros canales. Podés responder, revisar el historial y gestionar cada hilo desde acá.",
+    desc: "Bandeja de conversaciones con clientes. Podés registrar mensajes, revisar el historial y pedir borradores al asistente. La conexión con WhatsApp todavía no está disponible.",
     when: "Cuando un cliente te escribe o querés hacer seguimiento de una consulta en curso.",
   },
   {
@@ -619,13 +608,13 @@ const HELP_NAV_SECTIONS = [
     when: "Cuando el sistema o tu equipo generan una solicitud que requiere tu visto bueno.",
   },
   {
-    label: "Agentes",
+    label: "Asistente",
     desc: "Asistente con inteligencia artificial que entiende consultas en español. Podés hacerle preguntas o pedirle que clasifique una intención.",
     when: "Para probar el asistente o consultar cómo procesa pedidos de clientes.",
   },
   {
     label: "Conocimiento",
-    desc: "Base de conocimiento de tu agencia (RAG). Subí condiciones generales, circulares o documentos propios para que el asistente los use al responder.",
+    desc: "Base de conocimiento de tu agencia. El asistente busca en condiciones generales, guías y documentos propios para responder.",
     when: "Para alimentar al asistente con información específica de tu agencia o de las compañías con las que trabajás.",
   },
 ] as const;
@@ -644,8 +633,8 @@ const HELP_STEPS = [
     desc: "En Pólizas, asociá cada póliza a un cliente y a una aseguradora. Desde acá vas a poder ver renovaciones próximas de un vistazo.",
   },
   {
-    title: "Cuando llegue un siniestro, usá el intake",
-    desc: "En Siniestros → Nuevo intake, el wizard te guía paso a paso para cargar toda la información sin saltarte campos importantes.",
+    title: "Cuando llegue un siniestro, usá la carga guiada",
+    desc: "En Siniestros → Nuevo siniestro, la carga guiada te lleva paso a paso para cargar toda la información sin saltarte campos importantes.",
   },
   {
     title: "Revisá el Inicio todos los días",

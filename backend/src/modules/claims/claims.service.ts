@@ -153,6 +153,13 @@ export class ClaimsService {
       throw new BadRequestException(`Faltan campos para completar: ${requiredMissing.join(', ')}`);
     }
 
+    const customer = await this.customersRepo.findOne({
+      where: { id: state.customerId!, tenant: { id: tenantId } as any },
+    });
+    if (!customer) throw new NotFoundException('Cliente no encontrado en este tenant');
+    const policy = await this.policiesRepo.findOne({ where: { id: state.policyId!, tenantId } });
+    if (!policy) throw new NotFoundException('Póliza no encontrada en este tenant');
+
     const entity = this.claimsRepo.create({
       tenantId,
       policyId: state.policyId!,

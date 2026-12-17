@@ -83,18 +83,11 @@ export default function InsurersPage() {
         <p className="section-kicker">Fundaciones</p>
         <h1 className="section-title mt-2 text-3xl font-bold text-white md:text-4xl">Aseguradoras</h1>
         <p className="section-sub mt-3 max-w-2xl text-slate-400">
-          Catálogo por tenant (PAS). Endpoint{" "}
-          <code className="rounded bg-slate-800 px-1 text-xs">GET/POST /insurers</code>.
+          Las compañías con las que trabaja tu agencia.
         </p>
       </header>
 
       <div className="dashboard-section-panel max-w-lg space-y-3">
-        <label className="kpi-label">Tenant ID</label>
-        <input
-          className="input-producer mt-1 w-full"
-          value={tenantId}
-          onChange={(e) => setTenantId(e.target.value)}
-        />
         <button type="button" onClick={() => load()} className="text-sm font-semibold text-emerald-400 hover:text-emerald-300">
           Recargar
         </button>

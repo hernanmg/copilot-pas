@@ -7,7 +7,8 @@
       "mcp__plugin_engram_engram__mem_search",
       "Bash(docker exec copilot_seguros_db *)",
       "mcp__plugin_engram_engram__mem_session_summary",
-      "mcp__plugin_engram_engram__mem_context"
+      "mcp__plugin_engram_engram__mem_context",
+      "Bash(npm install *)"
     ]
   }
 }

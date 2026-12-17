@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import { DEFAULT_TENANT_ID, readSession } from '@/lib/session';
+import { intentLabel } from '@/lib/labels';
 
 const TEMPLATE_STORAGE_KEY = 'copilot-seguros-agent-templates';
 
@@ -97,7 +98,7 @@ export default function AgentsPage() {
       const data = (await res.json()) as OrchestratorChatResponse;
       setResult(data);
     } catch (e: any) {
-      setError(e?.message ?? 'Error llamando al orquestador');
+      setError(e?.message ?? 'Error consultando al asistente');
     } finally {
       setLoading(false);
     }
@@ -106,27 +107,17 @@ export default function AgentsPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <header>
-        <p className="text-xs font-medium uppercase tracking-wider text-violet-400/90">Orquestador</p>
+        <p className="text-xs font-medium uppercase tracking-wider text-violet-400/90">Asistente</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white md:text-3xl">
-          Playground de Agentes
+          Probar el asistente
         </h1>
         <p className="mt-1 text-sm text-slate-400">
-          Llama a <code className="rounded bg-slate-800 px-1 text-[11px]">POST /orchestrator/chat</code> para
-          probar intención, agente y borradores.
+          Escribí un mensaje como si fueras el cliente y mirá qué entiende y qué respuesta propone.
         </p>
       </header>
 
       <div className="grid grid-cols-1 gap-4">
         <div className="card-surface p-5">
-          <label className="block text-[11px] font-medium uppercase tracking-wide text-slate-500">
-            Tenant ID
-          </label>
-          <input
-            value={tenantId}
-            onChange={(e) => setTenantId(e.target.value)}
-            className="input-producer mt-1 w-full"
-            placeholder="00000000-0000-0000-0000-000000000000"
-          />
 
           <label className="mt-4 block text-[11px] font-medium uppercase tracking-wide text-slate-500">
             Mensaje
@@ -141,7 +132,7 @@ export default function AgentsPage() {
 
           <div className="mt-5 rounded-xl border border-slate-800/80 bg-slate-950/40 p-4">
             <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
-              Plantillas locales (localStorage)
+              Plantillas guardadas en este navegador
             </p>
             <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
               <input
@@ -195,7 +186,7 @@ export default function AgentsPage() {
               disabled={!canSend || loading}
               className="inline-flex items-center justify-center rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {loading ? "Enviando…" : "Enviar al orquestador"}
+              {loading ? "Enviando…" : "Enviar al asistente"}
             </button>
             {error && <span className="text-sm text-red-400">{error}</span>}
           </div>
@@ -204,16 +195,12 @@ export default function AgentsPage() {
         {result && (
           <div className="card-surface overflow-hidden">
             <div className="flex flex-wrap items-center gap-3 border-b border-slate-800/80 bg-slate-950/40 px-4 py-3 text-sm">
-              <span className="text-slate-500">trace</span>
-              <span className="font-mono text-xs text-slate-300">{result.traceId}</span>
-              <span className="text-slate-500">intent</span>
-              <span className="rounded-md bg-slate-800 px-2 py-0.5">{result.intent}</span>
-              <span className="text-slate-500">agent</span>
-              <span className="rounded-md bg-slate-800 px-2 py-0.5">{result.agent}</span>
+              <span className="text-slate-500">Tema detectado</span>
+              <span className="rounded-md bg-slate-800 px-2 py-0.5">{intentLabel(result.intent)}</span>
             </div>
             <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-2">
               <div>
-                <h2 className="mb-2 text-sm font-semibold text-slate-200">Borradores (WhatsApp)</h2>
+                <h2 className="mb-2 text-sm font-semibold text-slate-200">Borradores de respuesta</h2>
                 <ul className="space-y-2">
                   {result.draftMessages.map((m, idx) => (
                     <li

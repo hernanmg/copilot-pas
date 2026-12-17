@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { DEFAULT_TENANT_ID, readSession } from "@/lib/session";
+import { knowledgeScopeLabel } from "@/lib/labels";
 
 type RagStats = {
   tenantId: string;
@@ -38,8 +39,6 @@ Respuesta: Fotos del daño, denuncia policial si hubo terceros, y el formulario 
 Pregunta: ¿Hay franquicia?
 Respuesta: En la póliza demo aplica una franquicia fija de ARS 50.000 para granizo, salvo que el productor haya negociado endoso sin franquicia.`,
 };
-
-const DEFAULT_EMBEDDING_MODEL = "text-embedding-3-small";
 
 export default function RagAdminPage() {
   const [tenantId, setTenantId] = useState(DEFAULT_TENANT_ID);
@@ -94,14 +93,13 @@ export default function RagAdminPage() {
             sourceRef: DEMO_DOC.sourceRef,
             title: DEMO_DOC.title,
             fullText: DEMO_DOC.fullText,
-            embeddingModel: DEFAULT_EMBEDDING_MODEL,
           }),
         },
         tenantId,
       );
       if (!res.ok) throw new Error(await res.text());
       const j = (await res.json()) as { documentId: string; chunkCount: number };
-      setIndexNotice(`Documento indexado (${j.chunkCount} chunks). ID ${j.documentId}`);
+      setIndexNotice(`Documento cargado (${j.chunkCount} fragmentos).`);
       await load();
     } catch (e: unknown) {
       setIndexNotice(null);
@@ -124,9 +122,8 @@ export default function RagAdminPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             query: query.trim(),
-            filters: { scopes: ["FAQ", "PLAYBOOK", "POLICY_DOCUMENT", "GENERIC_KB"] },
+            filters: {},
             topK: 5,
-            embeddingModel: DEFAULT_EMBEDDING_MODEL,
             audit: { actorType: "USER", skipPersistence: true },
           }),
         },
@@ -148,26 +145,20 @@ export default function RagAdminPage() {
       <header className="border-b border-slate-800/80 pb-6">
         <p className="section-kicker">Calidad del copiloto</p>
         <h1 className="section-title mt-2 text-3xl font-bold text-white md:text-4xl">
-          Conocimiento (RAG)
+          Conocimiento
         </h1>
         <p className="section-sub mt-3 max-w-2xl text-slate-400">
-          Estadísticas por scope en Postgres y panel demo para indexar un FAQ y probar recuperación semántica.
+          Los documentos de tu agencia en los que se apoya el asistente para responder.
         </p>
       </header>
 
       <div className="dashboard-section-panel max-w-lg space-y-3">
-        <label className="kpi-label">Tenant ID</label>
-        <input
-          className="input-producer mt-1 w-full font-mono text-sm"
-          value={tenantId}
-          onChange={(e) => setTenantId(e.target.value)}
-        />
         <button
           type="button"
           onClick={() => load()}
           className="text-sm font-semibold text-emerald-400 hover:text-emerald-300"
         >
-          Recargar stats
+          Recargar
         </button>
       </div>
 
@@ -188,7 +179,7 @@ export default function RagAdminPage() {
               <span className="text-xl font-bold text-white">{stats.totalDocuments}</span>
             </div>
             <div>
-              <span className="text-slate-500">Chunks</span>{" "}
+              <span className="text-slate-500">Fragmentos</span>{" "}
               <span className="text-xl font-bold text-white">{stats.totalChunks}</span>
             </div>
           </div>
@@ -198,15 +189,15 @@ export default function RagAdminPage() {
               <table className="w-full min-w-[480px] text-sm">
                 <thead className="bg-slate-950/60 text-left text-xs font-bold uppercase text-slate-400">
                   <tr>
-                    <th className="px-5 py-3">Scope</th>
+                    <th className="px-5 py-3">Tipo</th>
                     <th className="px-5 py-3">Documentos</th>
-                    <th className="px-5 py-3">Chunks</th>
+                    <th className="px-5 py-3">Fragmentos</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/80">
                   {stats.byScope.map((r) => (
                     <tr key={r.scope}>
-                      <td className="px-5 py-3 font-mono text-violet-200/90">{r.scope}</td>
+                      <td className="px-5 py-3 font-mono text-violet-200/90">{knowledgeScopeLabel(r.scope)}</td>
                       <td className="px-5 py-3 text-slate-300">{r.documents}</td>
                       <td className="px-5 py-3 text-slate-300">{r.chunks}</td>
                     </tr>
@@ -214,7 +205,7 @@ export default function RagAdminPage() {
                   {!loading && stats.byScope.length === 0 && (
                     <tr>
                       <td colSpan={3} className="px-5 py-10 text-center text-slate-500">
-                        Sin datos indexados para este tenant.
+                        Todavía no hay documentos cargados.
                       </td>
                     </tr>
                   )}
@@ -228,11 +219,9 @@ export default function RagAdminPage() {
       {loading && !stats && <p className="text-sm text-slate-500">Cargando…</p>}
 
       <div className="dashboard-section-panel space-y-4">
-        <h2 className="text-sm font-semibold text-slate-200">Escenario demo</h2>
+        <h2 className="text-sm font-semibold text-slate-200">Probar la búsqueda</h2>
         <p className="text-sm text-slate-400">
-          Indexá un FAQ de granizo y probá una consulta. Requiere embeddings configurados (
-          <code className="rounded bg-slate-800 px-1 text-xs">OPENAI_API_KEY</code> u{" "}
-          <code className="rounded bg-slate-800 px-1 text-xs">RAG_EMBEDDINGS_PROVIDER=OLLAMA</code>).
+          Podés cargar este documento de ejemplo y después hacer una consulta.
         </p>
         <pre className="max-h-48 overflow-auto rounded-xl border border-slate-800/80 bg-slate-950/50 p-4 text-xs text-slate-300 whitespace-pre-wrap">
           {DEMO_DOC.fullText}
@@ -244,7 +233,7 @@ export default function RagAdminPage() {
             disabled={indexing}
             className="rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
           >
-            {indexing ? "Indexando…" : "Indexar FAQ demo"}
+            {indexing ? "Cargando…" : "Cargar documento de ejemplo"}
           </button>
         </div>
         {indexNotice && (
@@ -268,7 +257,7 @@ export default function RagAdminPage() {
             disabled={retrieving || !query.trim()}
             className="rounded-lg border border-slate-600 px-4 py-2 text-sm font-semibold text-slate-100 hover:bg-slate-800 disabled:opacity-50"
           >
-            {retrieving ? "Recuperando…" : "Probar retrieve"}
+            {retrieving ? "Buscando…" : "Buscar"}
           </button>
         </div>
 
@@ -279,7 +268,9 @@ export default function RagAdminPage() {
         )}
 
         {retrieveLatencyMs !== null && (
-          <p className="text-xs text-slate-500">Latencia retrieve: {retrieveLatencyMs} ms</p>
+          <p className="text-xs text-slate-500">
+            {chunks.length === 0 ? "No se encontraron fragmentos relacionados." : `${chunks.length} fragmentos encontrados`}
+          </p>
         )}
 
         {chunks.length > 0 && (
@@ -290,8 +281,8 @@ export default function RagAdminPage() {
                 className="rounded-xl border border-slate-800/80 bg-slate-950/40 p-4 text-sm"
               >
                 <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                  <span className="font-mono text-violet-300/90">{c.scope}</span>
-                  <span>score {c.score.toFixed(3)}</span>
+                  <span className="font-mono text-violet-300/90">{knowledgeScopeLabel(c.scope)}</span>
+                  <span>relevancia {Math.round(c.score * 100)}%</span>
                   {c.documentTitle ? <span>{c.documentTitle}</span> : null}
                 </div>
                 <p className="whitespace-pre-wrap text-slate-200">{c.content}</p>
@@ -303,7 +294,7 @@ export default function RagAdminPage() {
 
       <p className="flex flex-wrap gap-4">
         <Link href="/agents" className="text-sm font-semibold text-violet-400 hover:text-violet-300">
-          ← Agentes / orquestador
+          ← Asistente
         </Link>
         <Link href="/" className="text-sm font-semibold text-emerald-400 hover:text-emerald-300">
           Panel principal

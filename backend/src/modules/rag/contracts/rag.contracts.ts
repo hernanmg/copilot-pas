@@ -41,8 +41,8 @@ export interface RagIndexDocumentInput {
   /** Texto completo a fragmentar e indexar. */
   fullText: string;
   chunking?: RagChunkingOptions;
-  /** Ej: text-embedding-3-small (debe coincidir con dimensión de la columna vector en DB). */
-  embeddingModel: string;
+  /** Opcional: por defecto, el modelo configurado en el backend (el mismo que usa retrieve). */
+  embeddingModel?: string;
   embeddingDimensions?: number;
   createdByUserId?: string;
   /** Scope opcional por productor / cliente / póliza (multi-tenant + aislamiento). */

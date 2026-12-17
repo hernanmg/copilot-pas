@@ -5,6 +5,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { DEFAULT_TENANT_ID, readSession } from "@/lib/session";
+import { formatDateTime, intentLabel, knowledgeScopeLabel, senderLabel, statusLabel } from "@/lib/labels";
 
 type Conversation = {
   id: string;
@@ -443,6 +444,7 @@ function InboxInner() {
         tenantId,
       );
       if (!res.ok) throw new Error(await res.text());
+      setNewText("");
       const body = (await res.json()) as PostMessageResponse | Message;
       applyIntakeFeedback("intake" in body ? body.intake : null);
       await loadMessages(conversationId);
@@ -498,6 +500,7 @@ function InboxInner() {
             message: query,
             channel: "WEB",
             customerId: selectedConversation?.customer?.id,
+            conversationId: selectedId ?? undefined,
           }),
         },
         tenantId,
@@ -630,20 +633,10 @@ function InboxInner() {
           <p className="text-xs font-medium uppercase tracking-wider text-emerald-400/90">Canal</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white md:text-3xl">Inbox</h1>
           <p className="mt-1 text-sm text-slate-400">
-            Conversaciones y mensajes en DB; sugerencias del orquestador. Podés abrir un chat desde
-            el panel con{" "}
-            <code className="rounded bg-slate-800 px-1 text-[11px]">?conversationId=</code>.
+            Las conversaciones con tus clientes, con borradores de respuesta del asistente.
           </p>
         </div>
         <div className="card-surface w-full max-w-sm shrink-0 p-4">
-          <label className="block text-[11px] font-medium uppercase tracking-wide text-slate-500">
-            Tenant ID
-          </label>
-          <input
-            value={tenantId}
-            onChange={(e) => setTenantId(e.target.value)}
-            className="input-producer mt-1 w-full"
-          />
           <button
             type="button"
             onClick={() => loadConversations()}
@@ -689,8 +682,8 @@ function InboxInner() {
                   onChange={(e) => setStatusFilter(e.target.value)}
                 >
                   <option value="">Todos</option>
-                  <option value="OPEN">OPEN</option>
-                  <option value="CLOSED">CLOSED</option>
+                  <option value="OPEN">Abiertas</option>
+                  <option value="CLOSED">Cerradas</option>
                 </select>
               </div>
               <div>
@@ -733,9 +726,9 @@ function InboxInner() {
                   <span className="truncate font-medium text-slate-100">
                     {c.customer?.fullName ?? c.topic ?? "Sin título"}
                   </span>
-                  <span className="shrink-0 text-xs text-slate-500">{c.status}</span>
+                  <span className="shrink-0 text-xs text-slate-500">{statusLabel("conversation", c.status)}</span>
                 </div>
-                <div className="truncate font-mono text-[11px] text-slate-500">{c.id}</div>
+                <div className="truncate text-[11px] text-slate-500">{c.topic ?? c.channel}</div>
               </button>
             ))}
             {conversations.length === 0 && (
@@ -800,10 +793,10 @@ function InboxInner() {
               </button>
               <button
                 type="button"
-                onClick={() => simulateInbound("Hola! Tengo una consulta…")}
+                onClick={() => simulateInbound(newText.trim() || "Hola! Tengo una consulta…")}
                 disabled={loading || !selectedId}
                 className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-50"
-                title="Simula un mensaje entrante del cliente (demo)"
+                title="Envía lo que escribiste abajo como si lo mandara el cliente (demo)"
               >
                 + Simular cliente
               </button>
@@ -839,7 +832,7 @@ function InboxInner() {
                 ].join(" ")}
               >
                 <div className="mb-1 text-[11px] text-slate-500">
-                  {m.senderType} · {new Date(m.createdAt).toLocaleString()}
+                  {senderLabel(m.senderType)} · {formatDateTime(m.createdAt)}
                 </div>
                 <div className="whitespace-pre-wrap text-slate-200">{m.text ?? ""}</div>
               </div>
@@ -854,7 +847,7 @@ function InboxInner() {
               <input
                 value={newText}
                 onChange={(e) => setNewText(e.target.value)}
-                placeholder="Escribir mensaje (productor)"
+                placeholder="Escribí tu respuesta, o el mensaje del cliente a simular"
                 className="input-producer flex-1"
               />
               <button
@@ -876,14 +869,14 @@ function InboxInner() {
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
           </svg>
-          Consultando al asistente y buscando contexto en el knowledge base… puede tardar 15–30 s con Ollama.
+          El asistente está leyendo la conversación. Puede tardar unos segundos…
         </div>
       )}
 
       {suggestion && (
         <div className="card-surface overflow-hidden">
           <div className="border-b border-slate-800/80 px-3 py-2.5 text-sm font-semibold text-slate-200">
-            Sugerencia ({suggestion.intent} · {suggestion.agent})
+            Sugerencia · {intentLabel(suggestion.intent)}
           </div>
           <div className="grid grid-cols-1 gap-4 bg-slate-950/20 p-4 md:grid-cols-2">
             <div>
@@ -919,7 +912,7 @@ function InboxInner() {
             </div>
             <div>
               <div className="mb-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
-                Contexto RAG
+                Documentos consultados
               </div>
               <ul className="space-y-2">
                 {(suggestion.rag?.chunks ?? []).slice(0, 4).map((ch, i) => (
@@ -928,16 +921,14 @@ function InboxInner() {
                     className="rounded-xl border border-slate-800/80 bg-slate-900/40 p-3 text-xs"
                   >
                     <div className="mb-1 text-slate-400">
-                      {ch.scope} · relevancia {ch.score.toFixed(3)}
+                      {knowledgeScopeLabel(ch.scope)} · relevancia {Math.round(ch.score * 100)}%
                     </div>
                     <div className="whitespace-pre-wrap text-slate-200">{ch.content.slice(0, 240)}…</div>
                   </li>
                 ))}
                 {(suggestion.rag?.chunks ?? []).length === 0 && (
                   <div className="text-sm text-slate-500">
-                    Sin contexto indexado. Indexá documentos vía{" "}
-                    <code className="rounded bg-slate-800 px-1">/rag/index</code> y configurá el proveedor
-                    de embeddings (OpenAI u Ollama).
+                    Esta sugerencia se basa solo en la conversación.
                   </div>
                 )}
               </ul>

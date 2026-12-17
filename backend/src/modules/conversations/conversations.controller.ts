@@ -45,13 +45,16 @@ export class ConversationsController {
   }
 
   @Get(':id/messages')
-  async messages(@Param('id') conversationId: string) {
-    return this.conversationsService.messages(conversationId);
+  async messages(
+    @Param('id', ParseUUIDPipe) conversationId: string,
+    @CurrentTenant() tenantId: string,
+  ) {
+    return this.conversationsService.messages(tenantId, conversationId);
   }
 
   @Post(':id/messages')
   async addMessage(
-    @Param('id') conversationId: string,
+    @Param('id', ParseUUIDPipe) conversationId: string,
     @Body() dto: CreateMessageDto,
     @CurrentTenant() tenantId: string,
   ) {

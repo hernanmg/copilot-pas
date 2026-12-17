@@ -23,5 +23,11 @@ export class OrchestratorChatDto {
   @IsString()
   @Matches(UUID_RE)
   customerId?: string;
+
+  /** When present, the backend loads the thread and uses it as context. */
+  @IsOptional()
+  @IsString()
+  @Matches(UUID_RE)
+  conversationId?: string;
 }
 

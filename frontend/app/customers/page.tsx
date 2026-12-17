@@ -205,17 +205,10 @@ export default function CustomersPage() {
           <p className="section-kicker">CRM</p>
           <h1 className="section-title mt-2 text-3xl font-bold text-white md:text-4xl">Clientes</h1>
           <p className="section-sub mt-3 max-w-xl">
-            Cartera del tenant. Alta, edición y baja. El listado respeta{" "}
-            <code className="rounded bg-slate-800 px-1.5 py-0.5 text-[11px]">x-tenant-id</code>.
+            La cartera de tu agencia: alta, edición, búsqueda y baja.
           </p>
         </div>
         <div className="card-surface w-full max-w-sm shrink-0 p-4">
-          <label className="kpi-label">Tenant ID</label>
-          <input
-            value={tenantId}
-            onChange={(e) => setTenantId(e.target.value)}
-            className="input-producer mt-2 w-full"
-          />
           <button
             type="button"
             onClick={() => load()}
@@ -295,7 +288,7 @@ export default function CustomersPage() {
                     </div>
                   </td>
                   <td className="max-w-[140px] truncate px-4 py-3 font-mono text-xs text-slate-500">
-                    {c.id}
+                    {c.id.slice(0, 8)}
                   </td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex flex-wrap justify-end gap-2">

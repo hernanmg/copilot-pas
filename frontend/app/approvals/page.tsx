@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { DEFAULT_TENANT_ID, readSession } from "@/lib/session";
+import { approvalKindLabel, statusLabel } from "@/lib/labels";
 
 type Row = {
   id: string;
@@ -66,26 +67,13 @@ export default function ApprovalsPage() {
   return (
     <div className="dashboard-main space-y-10">
       <header className="border-b border-slate-800/80 pb-8">
-        <p className="section-kicker">Workflow</p>
+        <p className="section-kicker">Decisiones</p>
         <h1 className="section-title mt-2 text-3xl font-bold text-white md:text-4xl">Aprobaciones</h1>
         <p className="section-sub mt-4 max-w-3xl text-base">
-          Decidí cotizaciones y endosos con{" "}
-          <code className="rounded-lg bg-slate-800 px-2 py-0.5 text-[13px] text-emerald-200/90">
-            PATCH /producer/approvals/:id
-          </code>{" "}
-          <code className="text-slate-500">{"{ status }"}</code>.
+          Solicitudes que necesitan tu visto bueno: cotizaciones, endosos y siniestros.
         </p>
         <div className="section-rule mt-6 max-w-xs" />
       </header>
-
-      <div className="dashboard-section-panel max-w-lg">
-        <label className="kpi-label">Tenant ID</label>
-        <input
-          className="input-producer mt-2 w-full"
-          value={tenantId}
-          onChange={(e) => setTenantId(e.target.value)}
-        />
-      </div>
 
       {error && (
         <div className="rounded-2xl border border-amber-500/50 bg-amber-950/40 px-5 py-4 text-sm text-amber-100">
@@ -129,10 +117,10 @@ export default function ApprovalsPage() {
                             : "bg-slate-700/70 text-slate-200",
                       ].join(" ")}
                     >
-                      {r.status}
+                      {statusLabel("approval", r.status)}
                     </span>
                   </td>
-                  <td className="px-6 py-4 font-medium text-slate-100">{r.kind}</td>
+                  <td className="px-6 py-4 font-medium text-slate-100">{approvalKindLabel(r.kind)}</td>
                   <td className="px-6 py-4 text-slate-200">{r.title}</td>
                   <td className="px-6 py-4 font-mono text-xs text-slate-500">{r.reference ?? "—"}</td>
                   <td className="px-6 py-4 text-right">

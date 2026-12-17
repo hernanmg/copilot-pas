@@ -12,8 +12,8 @@ const links = [
   { href: "/approvals", label: "Aprob." },
   { href: "/tasks", label: "Tareas" },
   { href: "/customers", label: "Clientes" },
-  { href: "/agents", label: "Agentes" },
-  { href: "/rag", label: "RAG" },
+  { href: "/agents", label: "Asistente" },
+  { href: "/rag", label: "Conocimiento" },
   { href: "/login", label: "Login" },
 ];
 

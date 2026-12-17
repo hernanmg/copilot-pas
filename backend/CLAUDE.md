@@ -50,16 +50,19 @@ AppModule
 ├── Policies      — policy lifecycle (ACTIVE / CANCELLED / EXPIRED…)
 ├── Claims        — full siniestro lifecycle + intake flow (see below)
 ├── Conversations — WhatsApp/web chat threads + messages
-├── Orchestrator  — intent routing + RAG dispatch (no LLM call yet)
+├── Orchestrator  — LLM intent routing + RAG + draft generation
 ├── RAG           — pgvector embedding index + retrieval (LangChain)
-└── ProducerWorkflow — approval requests + work tasks
+├── ProducerWorkflow — approval requests + work tasks
+└── Import        — bulk CSV import of customers and policies
 ```
 
 ### Auth
 
 Stateless JWT. `auth.service.ts` calls `jwt.util.ts` (custom `signAccessToken` / `verifyAccessToken`). Set `JWT_SECRET` in env; the default is a dev placeholder. Token payload: `{ sub: userId, tid: tenantId }`. TTL is 7 days.
 
-Controllers currently accept `tenantId` from the request body/query directly (no JWT guard middleware enforced globally yet).
+`JwtAuthGuard` is registered globally (`APP_GUARD`); opt out per handler with `@Public()` (login and the WhatsApp webhook stub only).
+
+Always take the tenant from `@CurrentTenant()` (the token's `tid`), never from body, query or the `x-tenant-id` header. Any entity ID sent by the client must be looked up with the tenant before it is read or linked; answer 404 when it belongs to another tenant. Roles are stored but not enforced yet.
 
 ### RAG module
 
@@ -70,6 +73,8 @@ Two embedding providers are supported at runtime via env var:
 - `RAG_EMBEDDINGS_PROVIDER=OLLAMA` — needs `OLLAMA_BASE_URL` + `OLLAMA_EMBED_MODEL`
 
 RAG talks directly to Postgres via a `pg.Pool` (not TypeORM) because it needs to use the `<=>` cosine distance operator on `vector` columns (`pgvector` extension must be enabled in the DB).
+
+The embedding model is resolved in one place (`resolveEmbeddingModel`) for both indexing and retrieval; with Ollama the env model always wins. Retrieval filters by model, so documents indexed with another model are not found: reindex after changing it. Clients should not send `embeddingModel`.
 
 DB tables used by RAG: `rag_documents`, `rag_chunks`, `rag_index_events`, `rag_retrieval_logs`.
 
@@ -83,7 +88,9 @@ Chat-driven intake: when an INBOUND CUSTOMER message is saved to a conversation,
 
 ### Orchestrator
 
-`OrchestratorService.chat` performs keyword-based Spanish intent classification (no LLM call). It returns `draftMessages` and `suggestedNextQuestions` from a static lookup table keyed by agent type. RAG retrieval is triggered only for `policy_analysis` and `support` intents.
+`OrchestratorService.chat` classifies intent and generates `draftMessages` / `suggestedNextQuestions` through `LlmService`: Ollama if `OLLAMA_BASE_URL` is set, otherwise OpenAI if `OPENAI_API_KEY` is set. With no provider, or on any error, it falls back to keyword classification and static responses. RAG retrieval is triggered only for `policy_analysis` and `support` intents.
+
+The optional `conversationId` loads the thread (tenant-checked, 404 otherwise): last 12 messages, cut at the last customer turn because small models copy a trailing producer message. `suggestedNextQuestions` is requested from the model only when there is no conversation, to keep local generation short. Ollama output is constrained with a JSON schema; OpenAI uses the JSON shape in the prompt.
 
 ## Key environment variables
 
@@ -94,7 +101,9 @@ REDIS_HOST / REDIS_PORT  # default localhost:6380
 JWT_SECRET
 OPENAI_API_KEY           # required if RAG_EMBEDDINGS_PROVIDER=OPENAI
 RAG_EMBEDDINGS_PROVIDER  # OPENAI (default) | OLLAMA
-OLLAMA_BASE_URL          # e.g. http://localhost:11434
+OLLAMA_BASE_URL          # e.g. http://localhost:11434 (also selects Ollama for the orchestrator)
+ORCHESTRATOR_CLASSIFY_MODEL / ORCHESTRATOR_GENERATE_MODEL  # e.g. llama3.2
+OLLAMA_KEEP_ALIVE        # how long Ollama keeps the chat model loaded (default 30m)
 OLLAMA_EMBED_MODEL       # e.g. mxbai-embed-large
 RAG_EMBEDDING_MODEL      # OpenAI model name (default text-embedding-3-small)
 RAG_EMBEDDING_DIMENSIONS # vector dimensions (default 1536)

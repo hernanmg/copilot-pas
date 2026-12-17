@@ -10,8 +10,9 @@ export class TenantsService {
     private readonly repo: Repository<Tenant>,
   ) {}
 
-  findAll(): Promise<Tenant[]> {
-    return this.repo.find();
+  /** Only the caller's own tenant; never expose the full registry. */
+  findOwn(tenantId: string): Promise<Tenant[]> {
+    return this.repo.find({ where: { id: tenantId } });
   }
 }
 

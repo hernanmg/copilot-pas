@@ -5,6 +5,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { DEFAULT_TENANT_ID, readSession } from "@/lib/session";
+import { claimFieldLabel, claimTypeLabel, statusLabel } from "@/lib/labels";
 
 type ClaimDraft = {
   id: string;
@@ -133,7 +134,7 @@ export default function ClaimDraftPage() {
       return "El cliente tiene varias pólizas activas; elegí cuál aplica antes de aprobar.";
     }
     if (policyId && selectedPolicy && selectedPolicy.status !== "ACTIVE") {
-      return "La póliza seleccionada no está ACTIVE; no se puede crear el siniestro.";
+      return "La póliza seleccionada no está vigente; no se puede crear el siniestro.";
     }
     return null;
   }, [draft, activePolicies.length, selectedPolicy]);
@@ -338,13 +339,9 @@ export default function ClaimDraftPage() {
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white md:text-3xl">
             Borrador de siniestro
           </h1>
-          <p className="mt-1 font-mono text-xs text-slate-500">{id || "—"}</p>
+          <p className="mt-1 font-mono text-xs text-slate-500">{id ? id.slice(0, 8) : "—"}</p>
         </div>
         <div className="card-surface w-full max-w-sm shrink-0 p-4">
-          <label className="block text-[11px] font-medium uppercase tracking-wide text-slate-500">
-            Tenant ID
-          </label>
-          <input value={tenantId} onChange={(e) => setTenantId(e.target.value)} className="input-producer mt-1 w-full" />
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <button type="button" onClick={() => load()} className="text-sm text-emerald-400 hover:text-emerald-300">
               Recargar
@@ -366,7 +363,7 @@ export default function ClaimDraftPage() {
         <>
           {draft.status !== "DRAFT" && (
             <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-              Estado del borrador: <span className="font-semibold">{draft.status}</span>
+              Estado del borrador: <span className="font-semibold">{statusLabel("draft", draft.status)}</span>
               {draft.convertedClaimId ? (
                 <>
                   {" "}
@@ -381,7 +378,7 @@ export default function ClaimDraftPage() {
 
           {missing.length > 0 && (
             <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
-              Faltan campos para aprobar: <span className="font-mono text-xs">{missing.join(", ")}</span>
+              Faltan campos para aprobar: <span className="font-semibold">{missing.map(claimFieldLabel).join(", ")}</span>
             </div>
           )}
 
@@ -409,7 +406,6 @@ export default function ClaimDraftPage() {
                     </option>
                   ))}
                 </select>
-                <div className="mt-1 font-mono text-[11px] text-slate-500">{draft.customerId ?? "—"}</div>
               </div>
 
               <div>
@@ -431,11 +427,10 @@ export default function ClaimDraftPage() {
                     <option key={p.id} value={p.id} disabled={p.status !== "ACTIVE"}>
                       {p.policyNumber}
                       {p.insurer?.name ? ` · ${p.insurer.name}` : ""}
-                      {` · ${p.status} · fin ${p.endDate}`}
+                      {` · ${statusLabel("policy", p.status)} · fin ${p.endDate}`}
                     </option>
                   ))}
                 </select>
-                <div className="mt-1 font-mono text-[11px] text-slate-500">{draft.policyId ?? "—"}</div>
                 <div className="mt-2 flex flex-wrap items-center gap-3">
                   {policiesMode !== "ALL" ? (
                     <button
@@ -453,11 +448,11 @@ export default function ClaimDraftPage() {
                       onClick={showActiveOnlyPolicies}
                       className="text-xs font-semibold text-slate-400 hover:text-slate-200 disabled:opacity-50"
                     >
-                      Volver a pólizas activas
+                      Volver a pólizas vigentes
                     </button>
                   )}
                   <span className="text-[11px] text-slate-500">
-                    {policiesMode === "ALL" ? "Mostrando: todas" : "Mostrando: solo ACTIVE"}
+                    {policiesMode === "ALL" ? "Mostrando: todas" : "Mostrando: solo vigentes"}
                   </span>
                 </div>
                 {draft.customerId && activePolicies.length > 1 && !(draft.policyId ?? "").trim() && (
@@ -467,7 +462,7 @@ export default function ClaimDraftPage() {
                 )}
                 {draft.customerId && policiesMode === "ALL" && policies.some((p) => p.status !== "ACTIVE") && (
                   <div className="mt-1 text-[11px] text-slate-500">
-                    Las pólizas no <span className="font-semibold text-slate-300">ACTIVE</span> aparecen abajo y están{" "}
+                    Las pólizas no <span className="font-semibold text-slate-300">vigentes</span> aparecen abajo y están{" "}
                     <span className="font-semibold text-slate-300">deshabilitadas</span>.
                   </div>
                 )}
@@ -489,7 +484,7 @@ export default function ClaimDraftPage() {
                     <option value="">—</option>
                     {TYPES.map((t) => (
                       <option key={t} value={t}>
-                        {t}
+                        {claimTypeLabel(t)}
                       </option>
                     ))}
                   </select>
@@ -545,10 +540,7 @@ export default function ClaimDraftPage() {
               <h2 className="text-sm font-semibold text-slate-200">Acciones</h2>
               <div className="space-y-2 text-sm text-slate-400">
                 <div>
-                  Estado: <span className="text-slate-200">{draft.status}</span>
-                </div>
-                <div className="font-mono text-xs">
-                  Source conversation: {draft.sourceConversationId ?? "—"}
+                  Estado: <span className="text-slate-200">{statusLabel("draft", draft.status)}</span>
                 </div>
               </div>
 
@@ -567,7 +559,7 @@ export default function ClaimDraftPage() {
 
               {!canApprove && draft.status === "DRAFT" && !approvalBlockedReason && (
                 <p className="text-xs text-slate-500">
-                  Para aprobar, completá los campos requeridos (según configuración del tenant).
+                  Para aprobar, completá los campos requeridos (según la configuración de tu agencia).
                 </p>
               )}
 

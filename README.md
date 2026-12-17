@@ -85,7 +85,16 @@ cd backend
 npm run warmup
 ```
 
-Envía una consulta al orquestador y un documento corto al RAG para forzar la carga de `llama3.2` y `mxbai-embed-large` en RAM. Una vez completado el warmup, el primer mensaje del chat tarda < 5 segundos en lugar de 30–90 segundos.
+Envía una consulta al asistente y una búsqueda para forzar la carga de `llama3.2` y `mxbai-embed-large` en RAM, sin agregar datos. Una vez completado el warmup, el primer mensaje del chat tarda < 5 segundos en lugar de 30–90 segundos.
+
+### 3 · Actualizar las fechas de los datos de ejemplo
+
+```bash
+cd backend
+npm run demo:dates
+```
+
+Mueve vencimientos, tareas y mensajes del tenant demo a fechas cercanas a hoy. Se puede correr las veces que haga falta.
 
 ### Variables de entorno para los scripts
 

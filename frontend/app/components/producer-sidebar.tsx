@@ -17,19 +17,20 @@ const groups: { title: string; items: Item[] }[] = [
   {
     title: "Operación",
     items: [
-      { href: "/claims", label: "Siniestros", desc: "Intake y tablero" },
+      { href: "/claims", label: "Siniestros", desc: "Ingreso y seguimiento" },
       { href: "/policies", label: "Pólizas", desc: "Cartera y renovaciones" },
       { href: "/approvals", label: "Aprobaciones", desc: "Cotiz. / endosos" },
-      { href: "/tasks", label: "Tareas", desc: "SLA y asignación" },
+      { href: "/tasks", label: "Tareas", desc: "Vencimientos y responsables" },
       { href: "/customers", label: "Clientes", desc: "Cartera" },
-      { href: "/insurers", label: "Aseguradoras", desc: "Catálogo por tenant" },
+      { href: "/insurers", label: "Aseguradoras", desc: "Compañías" },
     ],
   },
   {
     title: "Herramientas",
     items: [
-      { href: "/agents", label: "Agentes", desc: "Orquestador" },
-      { href: "/rag", label: "Conocimiento", desc: "RAG y demo" },
+      { href: "/agents", label: "Asistente", desc: "Probar respuestas" },
+      { href: "/rag", label: "Conocimiento", desc: "Documentos de la agencia" },
+      { href: "/import", label: "Importar cartera", desc: "Carga masiva CSV" },
     ],
   },
 ];
@@ -129,8 +130,6 @@ export function ProducerSidebar() {
             </Link>
           </div>
         )}
-        Multi-tenant · métricas{" "}
-        <code className="rounded bg-slate-900 px-1 py-0.5 text-[10px] text-slate-600">/producer/metrics</code>
       </div>
     </aside>
   );

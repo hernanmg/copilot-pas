@@ -117,7 +117,7 @@ export default function ClaimIntakeConfigPage() {
       if (!res.ok) throw new Error(await res.text());
       const data = (await res.json()) as { fields: IntakeField[] };
       setFields(data.fields);
-      setNotice("Configuración guardada para este tenant.");
+      setNotice("Configuración guardada para tu agencia.");
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Error guardando configuración");
     } finally {
@@ -131,17 +131,13 @@ export default function ClaimIntakeConfigPage() {
         <div>
           <p className="text-xs font-medium uppercase tracking-wider text-sky-400/90">Operación</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white md:text-3xl">
-            Configuración de intake
+            Datos que se piden en un siniestro
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-slate-400">
             Define qué campos exige el borrador de siniestro y el orden de las preguntas guiadas por chat.
           </p>
         </div>
         <div className="card-surface w-full max-w-sm shrink-0 p-4">
-          <label className="block text-[11px] font-medium uppercase tracking-wide text-slate-500">
-            Tenant ID
-          </label>
-          <input value={tenantId} onChange={(e) => setTenantId(e.target.value)} className="input-producer mt-1 w-full" />
           <div className="mt-3 flex flex-wrap gap-3">
             <button type="button" onClick={() => load()} className="text-sm text-emerald-400 hover:text-emerald-300">
               Recargar
@@ -167,7 +163,7 @@ export default function ClaimIntakeConfigPage() {
       ) : (
         <div className="card-surface space-y-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold text-slate-200">Campos del intake</h2>
+            <h2 className="text-sm font-semibold text-slate-200">Datos solicitados</h2>
             <button
               type="button"
               onClick={() => setFields(DEFAULT_FIELDS)}

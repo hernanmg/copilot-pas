@@ -25,6 +25,7 @@ export class OrchestratorController {
       channel: dto.channel || 'WEB',
       message: dto.message,
       customerId: dto.customerId,
+      conversationId: dto.conversationId,
     });
   }
 }

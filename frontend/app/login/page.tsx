@@ -60,15 +60,13 @@ export default function LoginPage() {
         <p className="text-xs font-medium uppercase tracking-wider text-emerald-400/90">Acceso</p>
         <h1 className="mt-1 text-2xl font-semibold text-white">Iniciar sesión</h1>
         <p className="mt-2 text-sm text-slate-400">
-          Consola del productor. Tras entrar, las llamadas al API envían{" "}
-          <code className="rounded bg-slate-800 px-1 text-[11px]">Authorization</code> y{" "}
-          <code className="rounded bg-slate-800 px-1 text-[11px]">x-tenant-id</code>.
+          Consola del productor de seguros.
         </p>
       </div>
 
       <form onSubmit={submit} className="card-surface space-y-4 p-6">
         <div>
-          <label className="block text-[11px] font-medium uppercase text-slate-500">Tenant ID</label>
+          <label className="block text-[11px] font-medium uppercase text-slate-500">Código de agencia</label>
           <input
             className="input-producer mt-1 w-full font-mono text-xs"
             value={tenantId}
@@ -111,7 +109,7 @@ export default function LoginPage() {
           {loading ? "Entrando…" : "Entrar"}
         </button>
         <p className="text-center text-xs text-slate-500">
-          Usuario demo (DB nueva): <span className="text-slate-300">productor@demo.local</span> /{" "}
+          Usuario demo: <span className="text-slate-300">productor@demo.local</span> /{" "}
           <span className="text-slate-300">demo1234</span>
         </p>
       </form>
