@@ -101,8 +101,8 @@ Cada bloque siguiente describe **el propósito para el usuario**, **qué contien
 ### 4.6 Pólizas
 
 - **Propósito:** ver la **cartera contratada**, vigencias y alertas de **renovación** (por fechas de fin de vigencia).
-- **Composición:** póliza ligada a cliente y, cuando corresponda, a aseguradora y producto; en demo puede existir una alta rápida para pruebas.
-- **Evolución:** endosos, renovaciones automáticas sugeridas, documentación adjunta y sincronización con sistemas de emisión.
+- **Composición:** póliza ligada a cliente y, cuando corresponda, a aseguradora y producto. El alta pide cliente, aseguradora, número, vigencia, premio y estado. Cada póliza se puede **editar** (todo salvo el cliente), **anular** (fecha dentro de la vigencia y motivo; queda registrado quién la anuló y ya no se edita ni se renueva) o **renovar**: se crea una póliza nueva para el período siguiente, vinculada a la anterior, que deja de figurar en las alertas de renovación. La póliza anterior no cambia de estado. Desde cada póliza también se puede pedir un endoso.
+- **Evolución:** que aprobar un endoso lo aplique a la póliza, renovaciones automáticas sugeridas, documentación adjunta y sincronización con sistemas de emisión.
 
 ### 4.7 Siniestros
 
@@ -121,7 +121,7 @@ Cada bloque siguiente describe **el propósito para el usuario**, **qué contien
 ### 4.9 Aprobaciones (workflow comercial)
 
 - **Propósito:** una **cola de decisión** para ítems que requieren OK explícito del PAS antes de seguir (por ejemplo cotizaciones o cambios sensibles en negocio).
-- **Composición:** listado de solicitudes pendientes y decisión aprobar / rechazar.
+- **Composición:** alta de solicitudes (cotización, endoso o siniestro) vinculadas a su cliente, póliza o siniestro, con importe y detalle; decisión aprobar / rechazar con registro de quién pidió y quién decidió.
 - **Evolución:** políticas por monto, por ramo, delegación y firma digital.
 
 ### 4.10 Agentes (orquestador)
@@ -133,8 +133,14 @@ Cada bloque siguiente describe **el propósito para el usuario**, **qué contien
 ### 4.11 Conocimiento (RAG)
 
 - **Propósito:** que las respuestas del asistente se **apoyen en documentación propia**: condiciones, playbooks, FAQs de la agencia, etc., **por tenant** y por tipo de documento (scope).
-- **Composición:** indexación de textos en fragmentos recuperables; estadísticas por tipo de conocimiento para administración.
+- **Composición:** carga de documentos propios (PDF, Word o texto) que se dividen en fragmentos recuperables; listado, baja y prueba de búsqueda.
 - **Evolución:** sincronización automática desde portales de compañías, control de versión y cumplimiento (qué versión de condiciones generales se citó).
+
+### 4.12 Usuarios
+
+- **Propósito:** que el administrador de la agencia decida **quién entra** a la consola.
+- **Composición:** alta, cambio de rol (administrador o productor), nueva contraseña, desactivar y reactivar. Al desactivar un usuario, pierde el acceso en el momento.
+- **Evolución:** permisos más finos por módulo, SSO y auditoría.
 
 ---
 
@@ -207,8 +213,8 @@ Estos guiones están pensados para una demo de 15–25 minutos con un PAS. La id
 - **Objetivo:** mostrar que el asistente puede apoyarse en conocimiento del PAS (por tenant).
 - **Historia:** “Quiero responder citando condiciones / procedimientos internos, sin inventar.”
 - **Pasos:**
-  1. Ir a **Conocimiento / RAG** y revisar estadísticas por scope.
-  2. Pulsar **Indexar FAQ demo** (granizo) y luego **Probar retrieve** con una consulta del guion.
+  1. Ir a **Conocimiento** y revisar los documentos cargados.
+  2. Pulsar **Nuevo documento** y subir un PDF propio (o **Completar con un ejemplo**), y luego **Probar la búsqueda** con una consulta del guion.
   3. En **Agentes / orquestador**, enviar una pregunta de cobertura y mostrar chunks recuperados en la respuesta (si hay embeddings configurados).
 - **Mensaje clave:** “El PAS controla el **contenido fuente**; el asistente no es ‘magia’, es **conocimiento propio + redacción**.”
 

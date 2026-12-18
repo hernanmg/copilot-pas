@@ -1,136 +1,202 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import { apiFetch } from "@/lib/api";
-import { DEFAULT_TENANT_ID, readSession } from "@/lib/session";
-import { approvalKindLabel, statusLabel } from "@/lib/labels";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { apiFetch, errorMessage } from "@/lib/api";
+import { approvalKindLabel, formatDateTime, formatMoney, statusLabel } from "@/lib/labels";
+import { Notice, StatusPill } from "../components/ui";
+import { APPROVAL_KINDS, NewApprovalForm } from "./new-approval-form";
 
 type Row = {
   id: string;
   kind: string;
   status: string;
   title: string;
-  reference?: string | null;
-  createdAt?: string;
+  reference: string | null;
+  notes: string | null;
+  amount: number | null;
+  currency: string | null;
+  customerName: string | null;
+  policyNumber: string | null;
+  claimId: string | null;
+  requestedByName: string | null;
+  decidedByName: string | null;
+  createdAt: string;
 };
 
 export default function ApprovalsPage() {
-  const [tenantId, setTenantId] = useState(DEFAULT_TENANT_ID);
+  return (
+    <Suspense fallback={<p className="text-sm text-slate-400">Cargando…</p>}>
+      <ApprovalsInner />
+    </Suspense>
+  );
+}
+
+function ApprovalsInner() {
+  const router = useRouter();
+  const params = useSearchParams();
+  // Policies and claims link here with the request already started.
+  const requestedKind = APPROVAL_KINDS.find((k) => k === params.get("kind"));
+  const subjectId = params.get("policyId") ?? params.get("claimId") ?? params.get("customerId") ?? "";
+
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [creating, setCreating] = useState(!!requestedKind);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch("/producer/approvals", undefined, tenantId);
-      if (!res.ok) throw new Error(await res.text());
+      const res = await apiFetch("/producer/approvals");
+      if (!res.ok) throw new Error(await errorMessage(res));
       setRows((await res.json()) as Row[]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Error");
+      setError(e instanceof Error ? e.message : "No se pudieron cargar las solicitudes.");
       setRows([]);
     } finally {
       setLoading(false);
     }
-  }, [tenantId]);
-
-  useEffect(() => {
-    const s = readSession();
-    if (s?.tenantId) setTenantId(s.tenantId);
   }, []);
 
   useEffect(() => {
     load();
   }, [load]);
 
+  function closeForm() {
+    setCreating(false);
+    if (requestedKind) router.replace("/approvals");
+  }
+
   async function decide(id: string, status: "APPROVED" | "REJECTED") {
     setBusyId(id);
     setError(null);
+    setNotice(null);
     try {
-      const res = await apiFetch(
-        `/producer/approvals/${id}`,
-        { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) },
-        tenantId,
-      );
-      if (!res.ok) throw new Error(await res.text());
+      const res = await apiFetch(`/producer/approvals/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) throw new Error(await errorMessage(res));
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Error al actualizar");
+      setError(e instanceof Error ? e.message : "No se pudo guardar la decisión.");
     } finally {
       setBusyId(null);
     }
   }
 
+  const pending = rows.filter((r) => r.status === "PENDING").length;
+
   return (
-    <div className="dashboard-main space-y-10">
-      <header className="border-b border-slate-800/80 pb-8">
-        <p className="section-kicker">Decisiones</p>
-        <h1 className="section-title mt-2 text-3xl font-bold text-white md:text-4xl">Aprobaciones</h1>
-        <p className="section-sub mt-4 max-w-3xl text-base">
-          Solicitudes que necesitan tu visto bueno: cotizaciones, endosos y siniestros.
-        </p>
-        <div className="section-rule mt-6 max-w-xs" />
+    <div className="dashboard-main space-y-8">
+      <header className="flex flex-col gap-4 border-b border-slate-800/80 pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="section-title text-3xl font-bold text-white md:text-4xl">Aprobaciones</h1>
+          <p className="section-sub mt-3 max-w-2xl">
+            Cotizaciones, endosos y siniestros que necesitan un visto bueno.
+          </p>
+        </div>
+        {!creating && (
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => {
+              setNotice(null);
+              setCreating(true);
+            }}
+          >
+            Nueva solicitud
+          </button>
+        )}
       </header>
 
-      {error && (
-        <div className="rounded-2xl border border-amber-500/50 bg-amber-950/40 px-5 py-4 text-sm text-amber-100">
-          {error}
-          <p className="mt-2 text-xs text-amber-200/90">
-            Si falta la tabla, ejecutá{" "}
-            <code className="rounded bg-black/30 px-1">backend/db/init/003-producer-workflow.sql</code>.
-          </p>
-        </div>
+      {error && <Notice tone="error">{error}</Notice>}
+      {notice && <Notice tone="success">{notice}</Notice>}
+
+      {creating && (
+        <NewApprovalForm
+          initialKind={requestedKind ?? "QUOTE"}
+          initialSubjectId={requestedKind ? subjectId : ""}
+          onCancel={closeForm}
+          onCreated={(title) => {
+            closeForm();
+            setNotice(`Solicitud “${title}” enviada a aprobación.`);
+            load();
+          }}
+        />
       )}
 
-      <div className="dashboard-section-panel overflow-hidden p-0">
-        <div className="border-b border-slate-700/60 px-6 py-5">
-          <h2 className="text-lg font-bold text-white">Cola</h2>
+      <div className="dashboard-section-panel overflow-hidden !p-0">
+        <div className="border-b border-slate-700/60 px-6 py-4">
+          <h2 className="text-lg font-bold text-white">Solicitudes</h2>
           <p className="mt-1 text-sm text-slate-400">
-            {loading ? "Cargando…" : `${rows.length} registros`}
+            {loading ? "Cargando…" : `${pending} pendientes de ${rows.length}`}
           </p>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[800px] text-sm">
-            <thead className="bg-slate-950/60 text-left text-xs font-bold uppercase tracking-wider text-slate-400">
+        <div className="record-list">
+          <table className="record-table">
+            <thead>
               <tr>
-                <th className="px-6 py-4">Estado</th>
-                <th className="px-6 py-4">Tipo</th>
-                <th className="px-6 py-4">Título</th>
-                <th className="px-6 py-4">Ref.</th>
-                <th className="px-6 py-4 text-right">Acciones</th>
+                <th>Solicitud</th>
+                <th>Tipo</th>
+                <th>Importe</th>
+                <th>Pedida</th>
+                <th>Estado</th>
+                <th>
+                  <span className="sr-only">Acciones</span>
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/90">
+            <tbody>
               {rows.map((r) => (
-                <tr key={r.id} className="hover:bg-slate-800/40">
-                  <td className="px-6 py-4">
-                    <span
-                      className={[
-                        "inline-flex rounded-full px-3 py-1 text-xs font-semibold",
-                        r.status === "PENDING"
-                          ? "bg-amber-500/20 text-amber-100 ring-1 ring-amber-500/45"
-                          : r.status === "APPROVED"
-                            ? "bg-emerald-500/20 text-emerald-100 ring-1 ring-emerald-500/40"
-                            : "bg-slate-700/70 text-slate-200",
-                      ].join(" ")}
-                    >
-                      {statusLabel("approval", r.status)}
-                    </span>
+                <tr key={r.id} data-muted={r.status !== "PENDING"}>
+                  <td>
+                    <div className="font-semibold text-white">{r.title}</div>
+                    <div className="mt-0.5 text-xs text-slate-400">
+                      {[r.customerName, r.policyNumber && `Póliza ${r.policyNumber}`, r.reference]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      {r.claimId && (
+                        <>
+                          {" · "}
+                          <Link
+                            href={`/claims/${r.claimId}`}
+                            className="font-semibold text-emerald-400 hover:text-emerald-300"
+                          >
+                            Ver siniestro
+                          </Link>
+                        </>
+                      )}
+                    </div>
+                    {r.notes && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-300">{r.notes}</p>}
                   </td>
-                  <td className="px-6 py-4 font-medium text-slate-100">{approvalKindLabel(r.kind)}</td>
-                  <td className="px-6 py-4 text-slate-200">{r.title}</td>
-                  <td className="px-6 py-4 font-mono text-xs text-slate-500">{r.reference ?? "—"}</td>
-                  <td className="px-6 py-4 text-right">
-                    {r.status === "PENDING" ? (
-                      <div className="flex flex-wrap justify-end gap-2">
+                  <td data-label="Tipo">{approvalKindLabel(r.kind)}</td>
+                  <td data-label="Importe" className="whitespace-nowrap tabular-nums">
+                    {formatMoney(r.amount, r.currency)}
+                  </td>
+                  <td data-label="Pedida">
+                    <div className="whitespace-nowrap tabular-nums">{formatDateTime(r.createdAt)}</div>
+                    {r.requestedByName && <div className="text-xs text-slate-400">por {r.requestedByName}</div>}
+                  </td>
+                  <td data-label="Estado">
+                    <StatusPill code={r.status}>{statusLabel("approval", r.status)}</StatusPill>
+                    {r.decidedByName && (
+                      <div className="mt-1 text-xs text-slate-400">por {r.decidedByName}</div>
+                    )}
+                  </td>
+                  <td>
+                    {r.status === "PENDING" && (
+                      <div className="flex gap-2 sm:justify-end">
                         <button
                           type="button"
                           disabled={busyId === r.id}
                           onClick={() => decide(r.id, "APPROVED")}
-                          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                          className="btn-primary"
                         >
                           Aprobar
                         </button>
@@ -138,21 +204,19 @@ export default function ApprovalsPage() {
                           type="button"
                           disabled={busyId === r.id}
                           onClick={() => decide(r.id, "REJECTED")}
-                          className="rounded-lg border border-slate-600 bg-slate-800/80 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-50"
+                          className="btn-secondary"
                         >
                           Rechazar
                         </button>
                       </div>
-                    ) : (
-                      <span className="text-xs text-slate-600">—</span>
                     )}
                   </td>
                 </tr>
               ))}
               {!loading && rows.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-6 py-14 text-center text-slate-500">
-                    No hay aprobaciones cargadas.
+                  <td colSpan={6} className="text-center">
+                    No hay solicitudes. Creá la primera con “Nueva solicitud”.
                   </td>
                 </tr>
               )}
@@ -161,7 +225,7 @@ export default function ApprovalsPage() {
         </div>
       </div>
 
-      <p className="text-center">
+      <p>
         <Link href="/" className="text-sm font-semibold text-emerald-400 hover:text-emerald-300">
           ← Panel principal
         </Link>

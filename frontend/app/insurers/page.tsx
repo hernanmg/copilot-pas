@@ -130,33 +130,31 @@ export default function InsurersPage() {
         </button>
       </div>
 
-      <div className="dashboard-section-panel overflow-hidden p-0">
+      <div className="dashboard-section-panel overflow-hidden !p-0">
         <div className="border-b border-slate-800/80 px-6 py-4">
           <h2 className="text-lg font-bold text-white">Listado</h2>
           <p className="mt-1 text-sm text-slate-500">{loading ? "Cargando…" : `${rows.length} registros`}</p>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-sm">
-            <thead className="bg-slate-950/60 text-left text-xs font-bold uppercase tracking-wider text-slate-400">
+        <div className="record-list">
+          <table className="record-table">
+            <thead>
               <tr>
-                <th className="px-5 py-3">Nombre</th>
-                <th className="px-5 py-3">Código</th>
-                <th className="px-5 py-3">API</th>
-                <th className="px-5 py-3">ID</th>
+                <th>Nombre</th>
+                <th>Código</th>
+                <th>Conexión</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/80">
+            <tbody>
               {rows.map((r) => (
-                <tr key={r.id} className="hover:bg-slate-800/40">
-                  <td className="px-5 py-3 font-semibold text-slate-100">{r.name}</td>
-                  <td className="px-5 py-3 font-mono text-xs text-slate-400">{r.code ?? "—"}</td>
-                  <td className="px-5 py-3 text-slate-400">{r.apiBaseUrl ?? "—"}</td>
-                  <td className="px-5 py-3 font-mono text-xs text-slate-500">{r.id}</td>
+                <tr key={r.id}>
+                  <td className="font-semibold !text-white">{r.name}</td>
+                  <td data-label="Código">{r.code ?? "—"}</td>
+                  <td data-label="Conexión" data-wide className="break-all">{r.apiBaseUrl ?? "—"}</td>
                 </tr>
               ))}
               {!loading && rows.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="px-5 py-12 text-center text-slate-500">
+                  <td colSpan={3} className="text-center">
                     No hay aseguradoras creadas.
                   </td>
                 </tr>

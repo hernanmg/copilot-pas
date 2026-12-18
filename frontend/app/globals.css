@@ -2,6 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Native controls (date pickers, selects, scrollbars) drawn for a dark page. */
+:root {
+  color-scheme: dark;
+}
+
 body {
   font-family: system-ui, -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
   color: #f1f5f9;
@@ -124,6 +129,175 @@ body::before {
 
   .dashboard-section-panel {
     @apply rounded-2xl border border-slate-700/50 bg-slate-950/55 p-6 shadow-[0_4px_40px_-12px_rgba(0,0,0,0.45),inset_0_1px_0_0_rgba(255,255,255,0.05)] backdrop-blur-sm md:p-8;
+  }
+}
+
+/*
+ * Record grids: every row is a raised card.
+ * Wrap the table in .record-list and give each <td> a data-label: when the
+ * list is narrow, rows stack into standalone cards and show those labels.
+ * Use .record-item for the same look on plain lists.
+ */
+@layer components {
+  .record-list {
+    container-type: inline-size;
+    @apply bg-slate-950/40 px-3 pb-3 sm:px-5 sm:pb-4;
+  }
+
+  .record-table {
+    @apply w-full text-sm;
+    border-collapse: separate;
+    border-spacing: 0 0.75rem;
+  }
+
+  .record-table th {
+    @apply px-4 pt-2 text-left text-xs font-semibold text-slate-400;
+  }
+
+  .record-table tbody tr,
+  .record-item {
+    --record-edge: rgb(71 85 105 / 0.6);
+    border-radius: 0.875rem;
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.5),
+      0 10px 22px -10px rgb(0 0 0 / 0.85);
+    transition: transform 180ms ease-out, box-shadow 180ms ease-out;
+  }
+
+  .record-table tbody td,
+  .record-item {
+    background-image: linear-gradient(to bottom, rgb(39 52 73), rgb(24 34 52));
+  }
+
+  .record-table tbody td {
+    @apply px-4 py-3.5 align-middle text-slate-300;
+    border: 0 solid var(--record-edge);
+    border-top-width: 1px;
+    border-bottom-width: 1px;
+    /* Light from above: the top edge catches it. */
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
+    transition: border-color 180ms ease-out;
+  }
+
+  .record-table tbody td:first-child {
+    border-left-width: 1px;
+    border-radius: 0.875rem 0 0 0.875rem;
+  }
+
+  .record-table tbody td:last-child {
+    border-right-width: 1px;
+    border-radius: 0 0.875rem 0.875rem 0;
+  }
+
+  .record-table tbody td:only-child {
+    border-radius: 0.875rem;
+  }
+
+  .record-item {
+    border: 1px solid var(--record-edge);
+    transition: transform 180ms ease-out, box-shadow 180ms ease-out, border-color 180ms ease-out;
+  }
+
+  .record-table tbody tr[data-active='true'],
+  .record-item[data-active='true'] {
+    --record-edge: rgb(52 211 153 / 0.75);
+  }
+
+  .record-table tbody tr[data-muted='true'] td {
+    background-image: linear-gradient(to bottom, rgb(24 33 49), rgb(18 26 41));
+  }
+
+  @media (hover: hover) {
+    .record-table tbody tr:hover,
+    a.record-item:hover,
+    button.record-item:hover {
+      --record-edge: rgb(52 211 153 / 0.45);
+      transform: translateY(-2px);
+      box-shadow:
+        0 2px 4px rgb(0 0 0 / 0.5),
+        0 18px 30px -12px rgb(0 0 0 / 0.95);
+    }
+  }
+
+  @container (max-width: 47rem) {
+    .record-table,
+    .record-table tbody {
+      display: block;
+    }
+
+    .record-table thead {
+      @apply sr-only;
+    }
+
+    .record-table tbody tr {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr));
+      gap: 0.75rem 1rem;
+      margin-top: 0.75rem;
+      padding: 1rem;
+      border: 1px solid var(--record-edge);
+      background-image: linear-gradient(to bottom, rgb(39 52 73), rgb(24 34 52));
+    }
+
+    .record-table tbody tr[data-muted='true'] {
+      background-image: linear-gradient(to bottom, rgb(24 33 49), rgb(18 26 41));
+    }
+
+    .record-table tbody tr td,
+    .record-table tbody tr[data-muted='true'] td {
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+      overflow-wrap: anywhere;
+    }
+
+    .record-table tbody td[data-label]::before {
+      content: attr(data-label);
+      @apply mb-1 block text-xs font-medium text-slate-400;
+    }
+
+    .record-table tbody td:first-child,
+    .record-table tbody td[data-wide],
+    .record-table tbody td:not([data-label]) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger {
+    @apply inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold no-underline transition disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply bg-emerald-600 text-white hover:bg-emerald-500;
+  }
+
+  .btn-secondary {
+    @apply border border-slate-600 bg-slate-800/80 text-slate-200 hover:bg-slate-700;
+  }
+
+  .btn-danger {
+    @apply border border-rose-500/40 bg-rose-950/40 text-rose-200 hover:bg-rose-900/50;
+  }
+}
+
+:where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid rgb(52 211 153);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .record-table tbody tr,
+  .record-item {
+    transition: none;
+  }
+
+  .record-table tbody tr:hover,
+  .record-item:hover {
+    transform: none !important;
   }
 }
 

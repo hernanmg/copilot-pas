@@ -25,8 +25,11 @@ La primera vez que se crea el volumen de Postgres se ejecutan los scripts en `ba
    - **Tenant ID**: `00000000-0000-0000-0000-000000000000`
    - **Email**: `productor@demo.local`
    - **Contraseña**: `demo1234`
+   - Para administrar usuarios: `admin@demo.local`, misma contraseña
 
-Si tu base ya existía **antes** del script `004-seed-demo-user.sql`, podés crear un usuario con `POST /users` (ver OpenAPI / colección) o ejecutar el SQL a mano en Postgres.
+Si tu base ya existía **antes** del script `004-seed-demo-user.sql`, ejecutá el SQL a mano en Postgres. Para agregar solo el administrador demo: `cd backend && npm run demo:admin`.
+
+Si tu base ya existía antes de la anulación y renovación de pólizas, agregá las columnas nuevas con `cd backend && npm run db:policies` (si no, la pantalla de pólizas da error).
 
 Tras el login, el navegador guarda la sesión en `sessionStorage` y las pantallas envían:
 
@@ -42,13 +45,14 @@ Variable opcional en el API: `JWT_SECRET` (en producción obligatoria; en local 
 | **Inicio** | Panel con KPIs, actividad y accesos | Tras login, resume clientes, chats, siniestros, pólizas, métricas de productor. |
 | **Inbox** | Conversaciones tipo bandeja | Filtros por estado/canal; asignar cliente; cerrar chat; mensajes y sugerencia del orquestador. |
 | **Siniestros** | Listado y detalle | Listado con enlace **Detalle**; en el detalle: timeline, estado y revisión humana. **Intake**: wizard para crear borrador. |
-| **Pólizas** | Cartera y renovaciones | Resumen de renovaciones próximas; alta demo; **asignar aseguradora** por fila (PATCH). |
+| **Pólizas** | Cartera y renovaciones | Resumen de renovaciones próximas; **alta**, **edición**, **anulación** con fecha y motivo, **renovación** vinculada a la póliza anterior; pedir un endoso. |
 | **Aseguradoras** | Catálogo por PAS (tenant) | Alta de compañías; luego se enlazan desde Pólizas. |
 | **Clientes** | CRM mínimo | Alta, edición, búsqueda, baja. |
 | **Tareas** | SLA y asignación | Asignar usuario, completar, editar vencimiento y tipo. |
-| **Aprobaciones** | Cola comercial | Aprobar / rechazar ítems pendientes. |
+| **Aprobaciones** | Cola comercial | Crear solicitudes (cotización, endoso, siniestro) y aprobarlas o rechazarlas. |
+| **Usuarios** | Accesos de la agencia (solo administradores) | Alta, rol, nueva contraseña, desactivar y reactivar. |
 | **Agentes** | Playground del orquestador | Mensaje a `POST /orchestrator/chat`; plantillas guardadas en el navegador (`localStorage`). |
-| **Conocimiento (RAG)** | Stats por scope | Lectura de índice; indexación vía API si tenés embeddings configurados. |
+| **Conocimiento (RAG)** | Documentos propios | Subir PDF, Word o texto, quitarlos y probar la búsqueda. Requiere embeddings configurados. |
 
 ## Antes de la demo
 
@@ -154,7 +158,7 @@ cd backend && npm run seed:rag
 
 ## Feedback con un PAS
 
-Convéniente: una sesión de 30–45 minutos recorriendo **Inicio → Clientes → Aseguradoras → Póliza demo → Siniestro (detalle) → Inbox**. Anotá fricciones (“no entiendo X”, “falta Y”, “Z debería ser automático”); con eso se prioriza el siguiente sprint.
+Convéniente: una sesión de 30–45 minutos recorriendo **Inicio → Clientes → Aseguradoras → Nueva póliza → Siniestro (detalle) → Inbox**. Anotá fricciones (“no entiendo X”, “falta Y”, “Z debería ser automático”); con eso se prioriza el siguiente sprint.
 
 ## Licencia / estado
 

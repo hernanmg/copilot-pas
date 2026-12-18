@@ -2,305 +2,174 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { apiFetch } from "@/lib/api";
-import { DEFAULT_TENANT_ID, readSession } from "@/lib/session";
-import { knowledgeScopeLabel } from "@/lib/labels";
+import { apiFetch, errorMessage } from "@/lib/api";
+import { formatDateTime, knowledgeScopeLabel } from "@/lib/labels";
+import { Notice } from "../components/ui";
+import { NewDocumentForm } from "./new-document-form";
+import { SearchTest } from "./search-test";
 
-type RagStats = {
-  tenantId: string;
-  totalDocuments: number;
-  totalChunks: number;
-  byScope: { scope: string; documents: number; chunks: number }[];
-};
-
-type RetrievedChunk = {
-  chunkId: string;
-  documentId: string;
+type DocumentRow = {
+  id: string;
+  title: string | null;
   scope: string;
-  content: string;
-  score: number;
-  chunkIndex: number;
-  documentTitle?: string;
-  sourceRef?: string;
-  embeddingModel: string;
+  fileName: string | null;
+  chunkCount: number;
+  createdByName: string | null;
+  createdAt: string;
 };
 
-const DEMO_DOC = {
-  title: "FAQ demo — cobertura granizo",
-  scope: "FAQ",
-  sourceType: "MANUAL_NOTE",
-  sourceRef: "demo-faq-granizo-2026",
-  fullText: `Pregunta: ¿La póliza cubre daños por granizo en el vehículo?
-Respuesta: Sí, la cobertura todo riesgo con cláusula de fenómenos naturales incluye granizo, siempre que el siniestro se denuncie dentro de las 72 horas y se aporten fotos del vehículo y del entorno.
-
-Pregunta: ¿Qué documentación pide la aseguradora?
-Respuesta: Fotos del daño, denuncia policial si hubo terceros, y el formulario de siniestro firmado por el titular.
-
-Pregunta: ¿Hay franquicia?
-Respuesta: En la póliza demo aplica una franquicia fija de ARS 50.000 para granizo, salvo que el productor haya negociado endoso sin franquicia.`,
-};
-
-export default function RagAdminPage() {
-  const [tenantId, setTenantId] = useState(DEFAULT_TENANT_ID);
-  const [stats, setStats] = useState<RagStats | null>(null);
+export default function KnowledgePage() {
+  const [rows, setRows] = useState<DocumentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [indexing, setIndexing] = useState(false);
-  const [indexNotice, setIndexNotice] = useState<string | null>(null);
-  const [query, setQuery] = useState("¿La póliza cubre granizo y qué documentación piden?");
-  const [retrieving, setRetrieving] = useState(false);
-  const [retrieveError, setRetrieveError] = useState<string | null>(null);
-  const [chunks, setChunks] = useState<RetrievedChunk[]>([]);
-  const [retrieveLatencyMs, setRetrieveLatencyMs] = useState<number | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch("/rag/stats", undefined, tenantId);
-      if (!res.ok) throw new Error(await res.text());
-      setStats((await res.json()) as RagStats);
+      const res = await apiFetch("/rag/documents");
+      if (!res.ok) throw new Error(await errorMessage(res));
+      setRows((await res.json()) as DocumentRow[]);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Error");
-      setStats(null);
+      setError(e instanceof Error ? e.message : "No se pudieron cargar los documentos.");
     } finally {
       setLoading(false);
     }
-  }, [tenantId]);
-
-  useEffect(() => {
-    const s = readSession();
-    if (s?.tenantId) setTenantId(s.tenantId);
   }, []);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  async function indexDemo() {
-    setIndexing(true);
-    setIndexNotice(null);
-    setRetrieveError(null);
+  async function remove(doc: DocumentRow) {
+    const name = doc.title ?? "Sin título";
+    if (!window.confirm(`¿Quitar “${name}”? El asistente deja de usarlo para responder.`)) return;
+    setBusyId(doc.id);
+    setError(null);
+    setNotice(null);
     try {
-      const res = await apiFetch(
-        "/rag/index",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            scope: DEMO_DOC.scope,
-            sourceType: DEMO_DOC.sourceType,
-            sourceRef: DEMO_DOC.sourceRef,
-            title: DEMO_DOC.title,
-            fullText: DEMO_DOC.fullText,
-          }),
-        },
-        tenantId,
-      );
-      if (!res.ok) throw new Error(await res.text());
-      const j = (await res.json()) as { documentId: string; chunkCount: number };
-      setIndexNotice(`Documento cargado (${j.chunkCount} fragmentos).`);
+      const res = await apiFetch(`/rag/documents/${doc.id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(await errorMessage(res));
       await load();
+      setNotice(`Quitamos “${name}”.`);
     } catch (e: unknown) {
-      setIndexNotice(null);
-      setRetrieveError(e instanceof Error ? e.message : "Error indexando demo");
+      setError(e instanceof Error ? e.message : "No se pudo quitar el documento.");
     } finally {
-      setIndexing(false);
-    }
-  }
-
-  async function runRetrieve() {
-    setRetrieving(true);
-    setRetrieveError(null);
-    setChunks([]);
-    setRetrieveLatencyMs(null);
-    try {
-      const res = await apiFetch(
-        "/rag/retrieve",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            query: query.trim(),
-            filters: {},
-            topK: 5,
-            audit: { actorType: "USER", skipPersistence: true },
-          }),
-        },
-        tenantId,
-      );
-      if (!res.ok) throw new Error(await res.text());
-      const j = (await res.json()) as { chunks: RetrievedChunk[]; latencyMs: number };
-      setChunks(j.chunks ?? []);
-      setRetrieveLatencyMs(j.latencyMs ?? null);
-    } catch (e: unknown) {
-      setRetrieveError(e instanceof Error ? e.message : "Error en retrieve");
-    } finally {
-      setRetrieving(false);
+      setBusyId(null);
     }
   }
 
   return (
     <div className="dashboard-main space-y-8">
-      <header className="border-b border-slate-800/80 pb-6">
-        <p className="section-kicker">Calidad del copiloto</p>
-        <h1 className="section-title mt-2 text-3xl font-bold text-white md:text-4xl">
-          Conocimiento
-        </h1>
-        <p className="section-sub mt-3 max-w-2xl text-slate-400">
-          Los documentos de tu agencia en los que se apoya el asistente para responder.
-        </p>
+      <header className="flex flex-col gap-4 border-b border-slate-800/80 pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="section-title text-3xl font-bold text-white md:text-4xl">Conocimiento</h1>
+          <p className="section-sub mt-3 max-w-2xl">
+            Los documentos de tu agencia en los que se apoya el asistente para responder.
+          </p>
+        </div>
+        {!creating && (
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => {
+              setNotice(null);
+              setCreating(true);
+            }}
+          >
+            Nuevo documento
+          </button>
+        )}
       </header>
 
-      <div className="dashboard-section-panel max-w-lg space-y-3">
-        <button
-          type="button"
-          onClick={() => load()}
-          className="text-sm font-semibold text-emerald-400 hover:text-emerald-300"
-        >
-          Recargar
-        </button>
-      </div>
+      {error && <Notice tone="error">{error}</Notice>}
+      {notice && <Notice tone="success">{notice}</Notice>}
 
-      {error && (
-        <div className="rounded-2xl border border-amber-500/45 bg-amber-950/35 px-4 py-3 text-sm text-amber-50">
-          {error}{" "}
-          <span className="text-slate-500">
-            (¿Corriste <code className="rounded bg-black/30 px-1">002-rag-pgvector.sql</code>?)
-          </span>
-        </div>
+      {creating && (
+        <NewDocumentForm
+          onCancel={() => setCreating(false)}
+          onCreated={(title) => {
+            setCreating(false);
+            setNotice(`“${title}” ya está disponible para el asistente.`);
+            load();
+          }}
+        />
       )}
 
-      {stats && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap gap-6 text-sm">
-            <div>
-              <span className="text-slate-500">Documentos</span>{" "}
-              <span className="text-xl font-bold text-white">{stats.totalDocuments}</span>
-            </div>
-            <div>
-              <span className="text-slate-500">Fragmentos</span>{" "}
-              <span className="text-xl font-bold text-white">{stats.totalChunks}</span>
-            </div>
-          </div>
-
-          <div className="dashboard-section-panel overflow-hidden p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[480px] text-sm">
-                <thead className="bg-slate-950/60 text-left text-xs font-bold uppercase text-slate-400">
-                  <tr>
-                    <th className="px-5 py-3">Tipo</th>
-                    <th className="px-5 py-3">Documentos</th>
-                    <th className="px-5 py-3">Fragmentos</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/80">
-                  {stats.byScope.map((r) => (
-                    <tr key={r.scope}>
-                      <td className="px-5 py-3 font-mono text-violet-200/90">{knowledgeScopeLabel(r.scope)}</td>
-                      <td className="px-5 py-3 text-slate-300">{r.documents}</td>
-                      <td className="px-5 py-3 text-slate-300">{r.chunks}</td>
-                    </tr>
-                  ))}
-                  {!loading && stats.byScope.length === 0 && (
-                    <tr>
-                      <td colSpan={3} className="px-5 py-10 text-center text-slate-500">
-                        Todavía no hay documentos cargados.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
+      <div className="dashboard-section-panel overflow-hidden !p-0">
+        <div className="border-b border-slate-700/60 px-6 py-4">
+          <h2 className="text-lg font-bold text-white">Documentos</h2>
+          <p className="mt-1 text-sm text-slate-400">{loading ? "Cargando…" : `${rows.length} cargados`}</p>
         </div>
-      )}
-
-      {loading && !stats && <p className="text-sm text-slate-500">Cargando…</p>}
-
-      <div className="dashboard-section-panel space-y-4">
-        <h2 className="text-sm font-semibold text-slate-200">Probar la búsqueda</h2>
-        <p className="text-sm text-slate-400">
-          Podés cargar este documento de ejemplo y después hacer una consulta.
-        </p>
-        <pre className="max-h-48 overflow-auto rounded-xl border border-slate-800/80 bg-slate-950/50 p-4 text-xs text-slate-300 whitespace-pre-wrap">
-          {DEMO_DOC.fullText}
-        </pre>
-        <div className="flex flex-wrap gap-3">
-          <button
-            type="button"
-            onClick={indexDemo}
-            disabled={indexing}
-            className="rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-          >
-            {indexing ? "Cargando…" : "Cargar documento de ejemplo"}
-          </button>
+        <div className="record-list">
+          <table className="record-table">
+            <thead>
+              <tr>
+                <th>Documento</th>
+                <th>Tipo</th>
+                <th>Fragmentos</th>
+                <th>Cargado</th>
+                <th>
+                  <span className="sr-only">Acciones</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((d) => (
+                <tr key={d.id}>
+                  <td>
+                    <div className="font-semibold text-white">{d.title ?? "Sin título"}</div>
+                    {d.fileName && <div className="mt-0.5 break-all text-xs text-slate-400">{d.fileName}</div>}
+                  </td>
+                  <td data-label="Tipo">{knowledgeScopeLabel(d.scope)}</td>
+                  <td data-label="Fragmentos" className="tabular-nums">
+                    {d.chunkCount}
+                  </td>
+                  <td data-label="Cargado">
+                    <div className="tabular-nums">{formatDateTime(d.createdAt)}</div>
+                    {d.createdByName && <div className="text-xs text-slate-400">por {d.createdByName}</div>}
+                  </td>
+                  <td>
+                    <div className="flex sm:justify-end">
+                      <button
+                        type="button"
+                        disabled={busyId === d.id}
+                        onClick={() => remove(d)}
+                        className="btn-danger"
+                        aria-label={`Quitar ${d.title ?? "documento sin título"}`}
+                      >
+                        Quitar
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {!loading && rows.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="text-center">
+                    Todavía no hay documentos. Subí condiciones, guías o preguntas frecuentes para que el asistente las
+                    use.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
-        {indexNotice && (
-          <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-100">
-            {indexNotice}
-          </div>
-        )}
-
-        <div className="space-y-2 pt-2">
-          <label className="block text-[11px] font-medium uppercase tracking-wide text-slate-500">
-            Consulta de prueba
-          </label>
-          <textarea
-            className="input-producer min-h-[88px] w-full resize-y"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <button
-            type="button"
-            onClick={runRetrieve}
-            disabled={retrieving || !query.trim()}
-            className="rounded-lg border border-slate-600 px-4 py-2 text-sm font-semibold text-slate-100 hover:bg-slate-800 disabled:opacity-50"
-          >
-            {retrieving ? "Buscando…" : "Buscar"}
-          </button>
-        </div>
-
-        {retrieveError && (
-          <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-            {retrieveError}
-          </div>
-        )}
-
-        {retrieveLatencyMs !== null && (
-          <p className="text-xs text-slate-500">
-            {chunks.length === 0 ? "No se encontraron fragmentos relacionados." : `${chunks.length} fragmentos encontrados`}
-          </p>
-        )}
-
-        {chunks.length > 0 && (
-          <div className="space-y-3">
-            {chunks.map((c) => (
-              <article
-                key={c.chunkId}
-                className="rounded-xl border border-slate-800/80 bg-slate-950/40 p-4 text-sm"
-              >
-                <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                  <span className="font-mono text-violet-300/90">{knowledgeScopeLabel(c.scope)}</span>
-                  <span>relevancia {Math.round(c.score * 100)}%</span>
-                  {c.documentTitle ? <span>{c.documentTitle}</span> : null}
-                </div>
-                <p className="whitespace-pre-wrap text-slate-200">{c.content}</p>
-              </article>
-            ))}
-          </div>
-        )}
       </div>
+
+      <SearchTest />
 
       <p className="flex flex-wrap gap-4">
-        <Link href="/agents" className="text-sm font-semibold text-violet-400 hover:text-violet-300">
+        <Link href="/agents" className="text-sm font-semibold text-emerald-400 hover:text-emerald-300">
           ← Asistente
         </Link>
-        <Link href="/" className="text-sm font-semibold text-emerald-400 hover:text-emerald-300">
+        <Link href="/" className="text-sm font-semibold text-slate-400 hover:text-slate-200">
           Panel principal
         </Link>
       </p>
     </div>
   );
 }
-

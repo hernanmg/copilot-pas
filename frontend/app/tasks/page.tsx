@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { DEFAULT_TENANT_ID, readSession } from "@/lib/session";
 import { statusLabel, taskTypeLabel } from "@/lib/labels";
+import { StatusPill } from "../components/ui";
 
 type TaskRow = {
   id: string;
@@ -17,6 +18,8 @@ type TaskRow = {
 };
 
 type TeamUser = { id: string; displayName: string; email: string; role: string };
+
+const TASK_TYPES = ["SEGUIMIENTO", "RENOVACION", "SINIESTRO", "LLAMADA", "TASK"];
 
 function toLocalInput(iso: string | null | undefined): string {
   if (!iso) return "";
@@ -222,7 +225,7 @@ function TasksInner() {
         </div>
       </div>
 
-      <div className="dashboard-section-panel overflow-hidden p-0">
+      <div className="dashboard-section-panel overflow-hidden !p-0">
         <div className="border-b border-slate-700/60 px-6 py-5">
           <h2 className="text-lg font-bold text-white">
             {overdueOnly ? "Tareas vencidas" : "Tareas abiertas"}
@@ -231,37 +234,38 @@ function TasksInner() {
             {loading ? "Cargando…" : `${rows.length} ítems`}
           </p>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] text-sm">
-            <thead className="bg-slate-950/60 text-left text-xs font-bold uppercase tracking-wider text-slate-400">
+        <div className="record-list">
+          <table className="record-table">
+            <thead>
               <tr>
-                <th className="px-5 py-4">Estado</th>
-                <th className="px-5 py-4">Tipo</th>
-                <th className="px-5 py-4">Título</th>
-                <th className="px-5 py-4">Vence</th>
-                <th className="px-5 py-4">Editar</th>
-                <th className="px-5 py-4 text-right">Asignación y cierre</th>
+                <th>Tarea</th>
+                <th>Estado</th>
+                <th>Vence</th>
+                <th>Vencimiento y tipo</th>
+                <th>
+                  <span className="sr-only">Acciones</span>
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/90">
+            <tbody>
               {rows.map((r) => {
                 const due = r.dueAt ? new Date(r.dueAt) : null;
                 const isPast = due && due.getTime() < Date.now();
                 return (
-                  <tr key={r.id} className="hover:bg-slate-800/40">
-                    <td className="px-5 py-4">
-                      <span className="inline-flex rounded-full bg-slate-700/80 px-2.5 py-1 text-xs font-semibold text-slate-100">
-                        {statusLabel("task", r.status)}
-                      </span>
+                  <tr key={r.id}>
+                    <td>
+                      <div className="font-semibold text-white">{r.title}</div>
+                      <div className="mt-0.5 text-xs text-slate-400">{taskTypeLabel(r.type)}</div>
                     </td>
-                    <td className="px-5 py-4 font-medium text-slate-100">{taskTypeLabel(r.type)}</td>
-                    <td className="px-5 py-4 text-slate-300">{r.title}</td>
-                    <td className="px-5 py-4">
+                    <td data-label="Estado">
+                      <StatusPill code={r.status}>{statusLabel("task", r.status)}</StatusPill>
+                    </td>
+                    <td data-label="Vence">
                       {due ? (
                         <span className={isPast ? "font-medium text-rose-300" : "text-slate-400"}>
                           {due.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" })}
                           {isPast && (
-                            <span className="ml-2 rounded-md bg-rose-500/25 px-1.5 py-0.5 text-[10px] font-bold uppercase text-rose-100">
+                            <span className="ml-2 inline-block whitespace-nowrap rounded-md bg-rose-500/25 px-1.5 py-0.5 text-[10px] font-bold uppercase text-rose-100">
                               Vencida
                             </span>
                           )}
@@ -270,11 +274,12 @@ function TasksInner() {
                         <span className="text-slate-600">—</span>
                       )}
                     </td>
-                    <td className="px-5 py-4 align-top">
-                      <div className="flex min-w-[220px] flex-col gap-2">
+                    <td data-label="Vencimiento y tipo" data-wide>
+                      <div className="flex min-w-[200px] flex-col gap-2">
                         <input
                           type="datetime-local"
-                          className="input-producer py-1.5 text-[11px]"
+                          aria-label={`Vencimiento de la tarea ${r.title}`}
+                          className="input-producer py-1.5 text-xs"
                           value={edits[r.id]?.due ?? ""}
                           onChange={(e) =>
                             setEdits((prev) => ({
@@ -283,9 +288,9 @@ function TasksInner() {
                             }))
                           }
                         />
-                        <input
-                          className="input-producer py-1.5 text-[11px]"
-                          placeholder="tipo"
+                        <select
+                          aria-label={`Tipo de la tarea ${r.title}`}
+                          className="input-producer py-1.5 text-xs"
                           value={edits[r.id]?.typ ?? r.type}
                           onChange={(e) =>
                             setEdits((prev) => ({
@@ -293,7 +298,13 @@ function TasksInner() {
                               [r.id]: { due: prev[r.id]?.due ?? toLocalInput(r.dueAt), typ: e.target.value },
                             }))
                           }
-                        />
+                        >
+                          {[...new Set([r.type, ...TASK_TYPES])].map((t) => (
+                            <option key={t} value={t}>
+                              {taskTypeLabel(t)}
+                            </option>
+                          ))}
+                        </select>
                         <button
                           type="button"
                           disabled={busyId === r.id}
@@ -305,16 +316,17 @@ function TasksInner() {
                               type: (e0?.typ ?? r.type).trim() || r.type,
                             });
                           }}
-                          className="rounded-md bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-50"
+                          className="btn-secondary"
                         >
-                          Guardar venc. / tipo
+                          Guardar
                         </button>
                       </div>
                     </td>
-                    <td className="px-5 py-4">
-                      <div className="flex flex-col items-end gap-2 sm:flex-row sm:justify-end">
+                    <td>
+                      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                         <select
-                          className="input-producer max-w-[200px] py-1.5 text-xs"
+                          aria-label={`Responsable de la tarea ${r.title}`}
+                          className="input-producer max-w-[200px]"
                           disabled={busyId === r.id}
                           value={r.assigneeUserId ?? ""}
                           onChange={(e) => {
@@ -333,7 +345,7 @@ function TasksInner() {
                           type="button"
                           disabled={busyId === r.id}
                           onClick={() => patchTask(r.id, { status: "DONE" })}
-                          className="rounded-lg bg-slate-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-600 disabled:opacity-50"
+                          className="btn-primary"
                         >
                           Completar
                         </button>
@@ -344,7 +356,7 @@ function TasksInner() {
               })}
               {!loading && rows.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-5 py-14 text-center text-slate-500">
+                  <td colSpan={5} className="text-center">
                     No hay tareas en esta vista.
                   </td>
                 </tr>

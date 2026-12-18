@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { DEFAULT_TENANT_ID, readSession } from "@/lib/session";
-import { statusLabel } from "@/lib/labels";
+import { formatDate, statusLabel } from "@/lib/labels";
 
 type ConversationRow = {
   id: string;
@@ -372,7 +372,7 @@ export default function HomePage() {
             subtitle="Chats y siniestros ordenados por última actualización. Clic para abrir el detalle."
             panel={false}
           >
-            <div className="card-surface divide-y divide-slate-800/90 overflow-hidden shadow-xl">
+            <div className="space-y-3">
               {loading && (
                 <div className="space-y-4 p-5">
                   {[1, 2, 3, 4].map((i) => (
@@ -398,7 +398,7 @@ export default function HomePage() {
                         ? `/inbox?conversationId=${encodeURIComponent(item.id)}`
                         : `/claims/${encodeURIComponent(item.id)}`
                     }
-                    className="flex items-start gap-4 p-5 transition hover:bg-slate-800/50"
+                    className="record-item flex items-start gap-4 p-4 no-underline"
                   >
                     <span
                       className={[
@@ -463,11 +463,11 @@ export default function HomePage() {
           {!loading && customers.length === 0 && (
             <p className="mt-6 text-sm text-slate-500">No hay clientes cargados.</p>
           )}
-          <ul className="mt-6 divide-y divide-slate-800/90">
+          <ul className="mt-6 space-y-3">
             {customers.slice(0, 6).map((c) => (
               <li
                 key={c.id}
-                className="flex flex-wrap items-baseline justify-between gap-2 py-3 first:pt-0"
+                className="record-item flex flex-wrap items-baseline justify-between gap-2 px-4 py-3"
               >
                 <span className="font-semibold text-slate-100">{c.fullName || "Sin nombre"}</span>
               </li>
@@ -487,18 +487,18 @@ export default function HomePage() {
               No hay pólizas cargadas.
             </p>
           )}
-          <ul className="mt-6 divide-y divide-slate-800/90">
+          <ul className="mt-6 space-y-3">
             {policies.slice(0, 6).map((p) => (
               <li
                 key={p.id}
-                className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0"
+                className="record-item flex flex-wrap items-center justify-between gap-2 px-4 py-3"
               >
                 <span className="font-mono text-sm font-semibold text-emerald-300/95">
                   {p.policyNumber || "—"}
                 </span>
-                <span className="text-sm text-slate-400">
+                <span className="text-sm text-slate-300">
                   {statusLabel("policy", p.status)}
-                  {p.endDate ? ` · vence ${p.endDate}` : ""}
+                  {p.endDate ? ` · vence ${formatDate(p.endDate)}` : ""}
                 </span>
               </li>
             ))}

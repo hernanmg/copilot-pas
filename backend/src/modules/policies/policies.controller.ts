@@ -1,7 +1,11 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { PoliciesService } from './policies.service';
+import { CreatePolicyDto } from './dto/create-policy.dto';
 import { PatchPolicyDto } from './dto/patch-policy.dto';
+import { RenewPolicyDto } from './dto/renew-policy.dto';
+import { CancelPolicyDto } from './dto/cancel-policy.dto';
 import { CurrentTenant } from '../auth/decorators/current-tenant.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
 @Controller('policies')
 export class PoliciesController {
@@ -30,6 +34,11 @@ export class PoliciesController {
     return this.policiesService.list(tenantId);
   }
 
+  @Post()
+  async create(@Body() dto: CreatePolicyDto, @CurrentTenant() tenantId: string) {
+    return this.policiesService.create(tenantId, dto);
+  }
+
   @Patch(':id')
   async patch(
     @Param('id', ParseUUIDPipe) id: string,
@@ -37,6 +46,25 @@ export class PoliciesController {
     @CurrentTenant() tenantId: string,
   ) {
     return this.policiesService.patchPolicy(tenantId, id, dto);
+  }
+
+  @Post(':id/cancel')
+  async cancel(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CancelPolicyDto,
+    @CurrentTenant() tenantId: string,
+    @CurrentUser() userId: string,
+  ) {
+    return this.policiesService.cancelPolicy(tenantId, userId, id, dto);
+  }
+
+  @Post(':id/renew')
+  async renew(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RenewPolicyDto,
+    @CurrentTenant() tenantId: string,
+  ) {
+    return this.policiesService.renewPolicy(tenantId, id, dto);
   }
 
   @Post('demo')

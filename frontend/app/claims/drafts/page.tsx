@@ -4,7 +4,8 @@ import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { DEFAULT_TENANT_ID, readSession } from "@/lib/session";
-import { formatDateTime, statusLabel } from "@/lib/labels";
+import { claimFieldLabel, formatDateTime, statusLabel } from "@/lib/labels";
+import { StatusPill } from "../../components/ui";
 
 type ClaimDraft = {
   id: string;
@@ -38,6 +39,8 @@ export default function ClaimDraftsPage() {
 function ClaimDraftsInner() {
   const [tenantId, setTenantId] = useState(DEFAULT_TENANT_ID);
   const [rows, setRows] = useState<ClaimDraft[]>([]);
+  const [customerNames, setCustomerNames] = useState<Record<string, string>>({});
+  const [policyNumbers, setPolicyNumbers] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [onlyPending, setOnlyPending] = useState(true);
@@ -46,9 +49,21 @@ function ClaimDraftsInner() {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch("/claims/drafts", undefined, tenantId);
+      const [res, customersRes, policiesRes] = await Promise.all([
+        apiFetch("/claims/drafts", undefined, tenantId),
+        apiFetch("/customers", undefined, tenantId),
+        apiFetch("/policies", undefined, tenantId),
+      ]);
       if (!res.ok) throw new Error(await res.text());
       setRows((await res.json()) as ClaimDraft[]);
+      if (customersRes.ok) {
+        const customers = (await customersRes.json()) as { id: string; fullName: string }[];
+        setCustomerNames(Object.fromEntries(customers.map((c) => [c.id, c.fullName])));
+      }
+      if (policiesRes.ok) {
+        const policies = (await policiesRes.json()) as { id: string; policyNumber: string }[];
+        setPolicyNumbers(Object.fromEntries(policies.map((p) => [p.id, p.policyNumber])));
+      }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Error cargando borradores");
     } finally {
@@ -114,62 +129,71 @@ function ClaimDraftsInner() {
           </span>
           {loading && <span className="text-xs text-slate-500">Cargando…</span>}
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] text-sm">
-            <thead className="border-b border-slate-800/80 bg-slate-950/40 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
+        <div className="record-list">
+          <table className="record-table">
+            <thead>
               <tr>
-                <th className="px-4 py-2">Estado</th>
-                <th className="px-4 py-2">Faltantes</th>
-                <th className="px-4 py-2">Cliente</th>
-                <th className="px-4 py-2">Póliza</th>
-                <th className="px-4 py-2">Conversación</th>
-                <th className="px-4 py-2">Actualizado</th>
-                <th className="px-4 py-2"> </th>
+                <th>Borrador</th>
+                <th>Estado</th>
+                <th>Datos que faltan</th>
+                <th>Actualizado</th>
+                <th>
+                  <span className="sr-only">Acciones</span>
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60">
+            <tbody>
               {filtered.map((d) => (
-                <tr key={d.id} className="hover:bg-slate-800/30">
-                  <td className="px-4 py-2">
-                    <span className="inline-flex rounded-md bg-slate-800/80 px-2 py-0.5 text-xs">{statusLabel("draft", d.status)}</span>
+                <tr key={d.id} data-muted={d.status !== "DRAFT"}>
+                  <td>
+                    <div className="font-semibold text-white">
+                      {d.customerId ? customerNames[d.customerId] ?? "Cliente sin datos" : "Sin cliente asignado"}
+                    </div>
+                    <div className="mt-0.5 text-xs text-slate-400">
+                      {d.policyId ? `Póliza ${policyNumbers[d.policyId] ?? "sin datos"}` : "Sin póliza"}
+                      {d.sourceConversationId && (
+                        <>
+                          {" · "}
+                          <Link
+                            href={`/inbox?conversationId=${d.sourceConversationId}`}
+                            className="font-semibold text-emerald-400 hover:text-emerald-300"
+                          >
+                            Ver conversación
+                          </Link>
+                        </>
+                      )}
+                    </div>
                   </td>
-                  <td className="px-4 py-2">
+                  <td data-label="Estado">
+                    <StatusPill code={d.status}>{statusLabel("draft", d.status)}</StatusPill>
+                  </td>
+                  <td data-label="Datos que faltan">
                     {(d.missingFields ?? []).length > 0 ? (
-                      <span className="text-xs font-medium text-amber-300">
-                        {(d.missingFields ?? []).length}
-                      </span>
+                      <span className="text-amber-200">{(d.missingFields ?? []).map(claimFieldLabel).join(", ")}</span>
                     ) : (
-                      <span className="text-xs text-slate-500">—</span>
+                      "Ninguno"
                     )}
                   </td>
-                  <td className="px-4 py-2 font-mono text-xs text-slate-500">
-                    {d.customerId ? `${d.customerId.slice(0, 8)}…` : "—"}
+                  <td data-label="Actualizado" className="tabular-nums">
+                    {formatDateTime(d.updatedAt)}
                   </td>
-                  <td className="px-4 py-2 font-mono text-xs text-slate-500">
-                    {d.policyId ? `${d.policyId.slice(0, 8)}…` : "—"}
-                  </td>
-                  <td className="px-4 py-2 font-mono text-xs text-slate-500">
-                    {d.sourceConversationId ? `${d.sourceConversationId.slice(0, 8)}…` : "—"}
-                  </td>
-                  <td className="px-4 py-2 text-slate-400">{formatDateTime(d.updatedAt)}</td>
-                  <td className="px-4 py-2">
-                    <Link href={`/claims/drafts/${d.id}`} className="text-xs font-semibold text-sky-400 hover:text-sky-300">
-                      Abrir
-                    </Link>
-                    {d.convertedClaimId ? (
-                      <>
-                        <span className="mx-2 text-slate-700">·</span>
-                        <Link href={`/claims/${d.convertedClaimId}`} className="text-xs text-slate-300 hover:text-white">
+                  <td className="text-right">
+                    <div className="flex flex-wrap gap-2 sm:justify-end">
+                      <Link href={`/claims/drafts/${d.id}`} className="btn-secondary">
+                        Abrir
+                      </Link>
+                      {d.convertedClaimId && (
+                        <Link href={`/claims/${d.convertedClaimId}`} className="btn-secondary">
                           Ver siniestro
                         </Link>
-                      </>
-                    ) : null}
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
               {filtered.length === 0 && !loading && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-slate-500">
+                  <td colSpan={5} className="text-center">
                     No hay borradores para mostrar.
                   </td>
                 </tr>

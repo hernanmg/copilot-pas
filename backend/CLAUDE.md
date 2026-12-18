@@ -47,7 +47,7 @@ AppModule
 ├── Producers     — producer (broker) accounts
 ├── Customers     — insured persons, per tenant
 ├── Insurers      — insurance companies, per tenant
-├── Policies      — policy lifecycle (ACTIVE / CANCELLED / EXPIRED…)
+├── Policies      — create, edit (PATCH), cancel (POST :id/cancel), renew (POST :id/renew → new policy with renewed_from_id; one live renewal per policy, enforced by a partial unique index)
 ├── Claims        — full siniestro lifecycle + intake flow (see below)
 ├── Conversations — WhatsApp/web chat threads + messages
 ├── Orchestrator  — LLM intent routing + RAG + draft generation
@@ -58,11 +58,11 @@ AppModule
 
 ### Auth
 
-Stateless JWT. `auth.service.ts` calls `jwt.util.ts` (custom `signAccessToken` / `verifyAccessToken`). Set `JWT_SECRET` in env; the default is a dev placeholder. Token payload: `{ sub: userId, tid: tenantId }`. TTL is 7 days.
+Stateless JWT. `auth.service.ts` calls `jwt.util.ts` (custom `signAccessToken` / `verifyAccessToken`). Set `JWT_SECRET` in env; the default is a dev placeholder. Token payload: `{ sub: userId, tid: tenantId }`. TTL is 7 days. The guard reads the user's role and active flag from the database on every request, so deactivating a user cuts access immediately.
 
 `JwtAuthGuard` is registered globally (`APP_GUARD`); opt out per handler with `@Public()` (login and the WhatsApp webhook stub only).
 
-Always take the tenant from `@CurrentTenant()` (the token's `tid`), never from body, query or the `x-tenant-id` header. Any entity ID sent by the client must be looked up with the tenant before it is read or linked; answer 404 when it belongs to another tenant. Roles are stored but not enforced yet.
+Always take the tenant from `@CurrentTenant()` (the token's `tid`), never from body, query or the `x-tenant-id` header. Any entity ID sent by the client must be looked up with the tenant before it is read or linked; answer 404 when it belongs to another tenant. Restrict a handler with `@Roles('BROKER_ADMIN')`; only user management uses it so far.
 
 ### RAG module
 
@@ -75,6 +75,8 @@ Two embedding providers are supported at runtime via env var:
 RAG talks directly to Postgres via a `pg.Pool` (not TypeORM) because it needs to use the `<=>` cosine distance operator on `vector` columns (`pgvector` extension must be enabled in the DB).
 
 The embedding model is resolved in one place (`resolveEmbeddingModel`) for both indexing and retrieval; with Ollama the env model always wins. Retrieval filters by model, so documents indexed with another model are not found: reindex after changing it. Clients should not send `embeddingModel`.
+
+Users add documents through `POST /rag/documents` (multipart: `title`, `scope`, and `file` or `text`); `rag/document-text.ts` extracts text from PDF, DOCX, TXT and MD. `POST /rag/index` is the lower-level endpoint used by the seed script.
 
 DB tables used by RAG: `rag_documents`, `rag_chunks`, `rag_index_events`, `rag_retrieval_logs`.
 

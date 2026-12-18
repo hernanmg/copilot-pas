@@ -2,20 +2,26 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, errorMessage } from "@/lib/api";
 import { DEFAULT_TENANT_ID, readSession } from "@/lib/session";
-import { statusLabel } from "@/lib/labels";
+import { formatDate, formatMoney, statusLabel } from "@/lib/labels";
+import { Notice, StatusPill } from "../components/ui";
+import { PolicyForm, type PolicyData } from "./policy-form";
+import { CancelPolicyForm } from "./cancel-policy-form";
 
-type Policy = {
-  id: string;
-  policyNumber: string;
-  status: string;
-  customerId: string;
-  insurerId?: string | null;
-  startDate: string;
-  endDate: string;
-  currency?: string;
+type PolicyRef = { id: string; policyNumber: string };
+
+type Policy = PolicyData & {
+  cancelledAt?: string | null;
+  cancellationReason?: string | null;
+  renewedFrom?: PolicyRef | null;
+  renewedBy?: PolicyRef | null;
 };
+
+/** The form open above the list, if any. */
+type Panel =
+  | { kind: "create" }
+  | { kind: "edit" | "renew" | "cancel"; policy: Policy };
 
 type PolicySummary = {
   activeTotal: number;
@@ -34,9 +40,9 @@ export default function PoliciesPage() {
   const [summary, setSummary] = useState<PolicySummary | null>(null);
   const [customers, setCustomers] = useState<CustomerOpt[]>([]);
   const [insurers, setInsurers] = useState<InsurerOpt[]>([]);
-  const [demoCustomerId, setDemoCustomerId] = useState("");
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -49,8 +55,8 @@ export default function PoliciesPage() {
         apiFetch("/customers", undefined, tenantId),
         apiFetch("/insurers", undefined, tenantId),
       ]);
-      if (!pr.ok) throw new Error(await pr.text());
-      if (!sr.ok) throw new Error(await sr.text());
+      if (!pr.ok) throw new Error(await errorMessage(pr));
+      if (!sr.ok) throw new Error(await errorMessage(sr));
       setRows((await pr.json()) as Policy[]);
       setSummary((await sr.json()) as PolicySummary);
       if (cr.ok) setCustomers((await cr.json()) as CustomerOpt[]);
@@ -71,198 +77,198 @@ export default function PoliciesPage() {
     load();
   }, [load]);
 
-  async function createDemo() {
-    if (!demoCustomerId.trim()) {
-      setError("Elegí un cliente para la póliza demo.");
-      return;
-    }
+  const customerName = (id: string) => customers.find((c) => c.id === id)?.fullName;
+  const insurerName = (id?: string | null) => insurers.find((i) => i.id === id)?.name;
+
+  function open(next: Panel) {
+    setNotice(null);
     setError(null);
-    try {
-      const res = await apiFetch(
-        "/policies/demo",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ customerId: demoCustomerId.trim() }),
-        },
-        tenantId,
-      );
-      if (!res.ok) throw new Error(await res.text());
-      await load();
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "No se pudo crear la demo");
-    }
+    setPanel(next);
   }
 
-  async function patchPolicy(policyId: string, body: Record<string, unknown>) {
-    setBusyId(policyId);
-    setError(null);
-    try {
-      const res = await apiFetch(
-        `/policies/${policyId}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        },
-        tenantId,
-      );
-      if (!res.ok) throw new Error(await res.text());
-      await load();
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "No se pudo guardar");
-    } finally {
-      setBusyId(null);
-    }
+  function done(message: string) {
+    setPanel(null);
+    setNotice(message);
+    load();
   }
 
   return (
     <div className="dashboard-main space-y-8">
-      <header className="border-b border-slate-800/80 pb-6">
-        <p className="section-kicker">Ventas / cartera</p>
-        <h1 className="section-title mt-2 text-3xl font-bold text-white md:text-4xl">Pólizas</h1>
-        <p className="section-sub mt-3 max-w-2xl text-slate-400">
-          Cartera contratada, vigencias y alertas de renovación.
-        </p>
+      <header className="flex flex-col gap-4 border-b border-slate-800/80 pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="section-title text-3xl font-bold text-white md:text-4xl">Pólizas</h1>
+          <p className="section-sub mt-3 max-w-2xl text-slate-400">
+            Cartera contratada, vigencias y alertas de renovación.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <button type="button" onClick={() => load()} className="btn-secondary">
+            Recargar
+          </button>
+          {panel?.kind !== "create" && (
+            <button type="button" onClick={() => open({ kind: "create" })} className="btn-primary">
+              Nueva póliza
+            </button>
+          )}
+        </div>
       </header>
-
-      <div className="dashboard-section-panel max-w-lg space-y-3">
-        <button
-          type="button"
-          onClick={() => load()}
-          className="text-sm font-semibold text-emerald-400 hover:text-emerald-300"
-        >
-          Recargar
-        </button>
-      </div>
 
       {summary && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div className="float-card p-5">
-            <div className="kpi-label">Pólizas activas</div>
+            <div className="kpi-label">Pólizas vigentes</div>
             <div className="kpi-value mt-2 text-slate-50">{summary.activeTotal}</div>
           </div>
           <div className="float-card border-amber-500/30 p-5 shadow-[0_0_40px_-12px_rgba(245,158,11,0.25)]">
             <div className="kpi-label">Renovación en {summary.windowDays} días</div>
             <div className="kpi-value mt-2 text-amber-100">{summary.renewingWithinWindow}</div>
             <p className="mt-1 text-xs text-slate-500">
-              Ventana {summary.from} → {summary.to}
+              Del {formatDate(summary.from)} al {formatDate(summary.to)}
             </p>
           </div>
         </div>
       )}
 
-      {error && (
-        <div className="rounded-2xl border border-rose-500/40 bg-rose-950/35 px-4 py-3 text-sm text-rose-100">
-          {error}
-        </div>
+      {error && <Notice tone="error">{error}</Notice>}
+      {notice && <Notice tone="success">{notice}</Notice>}
+
+      {panel && panel.kind !== "cancel" && (
+        <PolicyForm
+          // A new key resets the form when switching policy or mode.
+          key={panel.kind === "create" ? "create" : `${panel.kind}-${panel.policy.id}`}
+          mode={panel.kind}
+          policy={panel.kind === "create" ? undefined : panel.policy}
+          customerName={panel.kind === "create" ? undefined : customerName(panel.policy.customerId)}
+          customers={customers.map((c) => ({ id: c.id, name: c.fullName }))}
+          insurers={insurers}
+          onCancel={() => setPanel(null)}
+          onDone={(policyNumber) =>
+            done(
+              panel.kind === "create"
+                ? `Póliza ${policyNumber} cargada.`
+                : panel.kind === "edit"
+                  ? `Póliza ${policyNumber} actualizada.`
+                  : `Renovación ${policyNumber} creada para la póliza ${panel.policy.policyNumber}.`,
+            )
+          }
+        />
       )}
 
-      <div className="dashboard-section-panel space-y-4">
-        <h2 className="text-lg font-bold text-white">Alta demo</h2>
-        <p className="text-sm text-slate-400">
-          Crea una póliza de prueba por un año para el cliente elegido.
-        </p>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div className="min-w-0 flex-1">
-            <label className="kpi-label">Cliente</label>
-            <select
-              className="input-producer mt-1 w-full"
-              value={demoCustomerId}
-              onChange={(e) => setDemoCustomerId(e.target.value)}
-            >
-              <option value="">Seleccionar…</option>
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.fullName}
-                </option>
-              ))}
-            </select>
-          </div>
-          <button
-            type="button"
-            onClick={createDemo}
-            className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500"
-          >
-            Crear póliza demo (1 año)
-          </button>
-        </div>
-      </div>
+      {panel?.kind === "cancel" && (
+        <CancelPolicyForm
+          key={panel.policy.id}
+          policy={panel.policy}
+          customerName={customerName(panel.policy.customerId)}
+          onCancel={() => setPanel(null)}
+          onDone={(policyNumber) => done(`Póliza ${policyNumber} anulada.`)}
+        />
+      )}
 
-      <div className="dashboard-section-panel overflow-hidden p-0">
+      <div className="dashboard-section-panel overflow-hidden !p-0">
         <div className="border-b border-slate-800/80 px-6 py-4">
           <h2 className="text-lg font-bold text-white">Cartera</h2>
-          <p className="mt-1 text-sm text-slate-500">{loading ? "Cargando…" : `${rows.length} registros`}</p>
+          <p className="mt-1 text-sm text-slate-400">{loading ? "Cargando…" : `${rows.length} registros`}</p>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-sm">
-            <thead className="bg-slate-950/60 text-left text-xs font-bold uppercase tracking-wider text-slate-400">
+        <div className="record-list">
+          <table className="record-table">
+            <thead>
               <tr>
-                <th className="px-5 py-3">Número</th>
-                <th className="px-5 py-3">
-                  Aseguradora
-                  <span className="ml-1 font-normal normal-case tracking-normal text-slate-500">(guarda al cambiar)</span>
+                <th>Póliza</th>
+                <th>Aseguradora</th>
+                <th>Estado</th>
+                <th>Vigencia</th>
+                <th>Premio</th>
+                <th>
+                  <span className="sr-only">Acciones</span>
                 </th>
-                <th className="px-5 py-3">Estado</th>
-                <th className="px-5 py-3">Inicio</th>
-                <th className="px-5 py-3">Fin</th>
-                <th className="px-5 py-3">Cliente</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/80">
-              {rows.map((p) => (
-                <tr key={p.id} className="hover:bg-slate-800/40">
-                  <td className="px-5 py-3 font-mono text-emerald-300/90">{p.policyNumber}</td>
-                  <td className="px-5 py-3">
-                    <div className="flex items-center gap-2">
-                      <select
-                        className="input-producer max-w-[220px] py-1.5 text-xs"
-                        disabled={busyId === p.id}
-                        value={p.insurerId ?? ""}
-                        onChange={(e) => {
-                          const v = e.target.value;
-                          patchPolicy(p.id, { insurerId: v === "" ? null : v });
-                        }}
-                        title="Guarda automáticamente al cambiar"
-                      >
-                        <option value="">— Sin aseguradora —</option>
-                        {insurers.map((i) => (
-                          <option key={i.id} value={i.id}>
-                            {i.name}
-                          </option>
-                        ))}
-                      </select>
-                      {busyId === p.id && (
-                        <svg className="h-3.5 w-3.5 shrink-0 animate-spin text-emerald-400" viewBox="0 0 24 24" fill="none">
-                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                        </svg>
+            <tbody>
+              {rows.map((p) => {
+                const cancelled = p.status === "CANCELLED";
+                return (
+                  <tr
+                    key={p.id}
+                    data-muted={cancelled || p.status === "EXPIRED"}
+                    data-active={panel !== null && panel.kind !== "create" && panel.policy.id === p.id}
+                  >
+                    <td>
+                      <div className="font-semibold text-white">{customerName(p.customerId) ?? "Cliente sin datos"}</div>
+                      <div className="mt-0.5 font-mono text-xs text-emerald-300">{p.policyNumber}</div>
+                      {p.renewedFrom && (
+                        <div className="mt-1 text-xs text-slate-400">
+                          Renueva la <span className="font-mono">{p.renewedFrom.policyNumber}</span>
+                        </div>
                       )}
-                    </div>
-                    {insurers.length === 0 && (
-                      <div className="mt-1 text-[11px] text-slate-500">
-                        No hay aseguradoras. Crealas en{" "}
-                        <Link href="/insurers" className="text-emerald-400 hover:text-emerald-300">
-                          /insurers
-                        </Link>
-                        .
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-5 py-3 text-slate-300">{statusLabel("policy", p.status)}</td>
-                  <td className="px-5 py-3 text-slate-400">{p.startDate}</td>
-                  <td className="px-5 py-3 text-slate-400">{p.endDate}</td>
-                  <td className="px-5 py-3 text-slate-300" title={p.customerId}>
-                    {customers.find((c) => c.id === p.customerId)?.fullName ?? (
-                      <span className="font-mono text-xs text-slate-500">{p.customerId.slice(0, 8)}…</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
+                      {p.renewedBy && (
+                        <div className="mt-1 text-xs text-sky-300">
+                          Renovada con la <span className="font-mono">{p.renewedBy.policyNumber}</span>
+                        </div>
+                      )}
+                      {cancelled && (
+                        <div className="mt-1 max-w-xs text-xs text-rose-200">
+                          Anulada desde el {formatDate(p.cancelledAt ?? p.startDate)}
+                          {p.cancellationReason && <span className="text-slate-400"> · {p.cancellationReason}</span>}
+                        </div>
+                      )}
+                    </td>
+                    <td data-label="Aseguradora">{insurerName(p.insurerId) ?? "Sin aseguradora"}</td>
+                    <td data-label="Estado">
+                      <StatusPill code={p.status}>{statusLabel("policy", p.status)}</StatusPill>
+                    </td>
+                    <td data-label="Vigencia" className="tabular-nums">
+                      <div className="whitespace-nowrap">{formatDate(p.startDate)}</div>
+                      <div className="whitespace-nowrap">al {formatDate(p.endDate)}</div>
+                    </td>
+                    <td data-label="Premio" className="whitespace-nowrap tabular-nums">
+                      {formatMoney(p.premium, p.currency)}
+                    </td>
+                    <td>
+                      {!cancelled && (
+                        <div className="flex flex-wrap justify-end gap-2 lg:ml-auto lg:max-w-[15rem]">
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            aria-label={`Editar la póliza ${p.policyNumber}`}
+                            onClick={() => open({ kind: "edit", policy: p })}
+                          >
+                            Editar
+                          </button>
+                          {!p.renewedBy && (
+                            <button
+                              type="button"
+                              className="btn-secondary"
+                              aria-label={`Renovar la póliza ${p.policyNumber}`}
+                              onClick={() => open({ kind: "renew", policy: p })}
+                            >
+                              Renovar
+                            </button>
+                          )}
+                          <Link
+                            href={`/approvals?kind=ENDORSEMENT&policyId=${p.id}`}
+                            className="btn-secondary whitespace-nowrap"
+                            aria-label={`Pedir endoso de la póliza ${p.policyNumber}`}
+                          >
+                            Pedir endoso
+                          </Link>
+                          <button
+                            type="button"
+                            className="btn-danger"
+                            aria-label={`Anular la póliza ${p.policyNumber}`}
+                            onClick={() => open({ kind: "cancel", policy: p })}
+                          >
+                            Anular
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
               {!loading && rows.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-5 py-12 text-center text-slate-500">
-                    No hay pólizas. Creá clientes y una demo.
+                  <td colSpan={6} className="text-center">
+                    Todavía no hay pólizas. Cargá la primera con “Nueva póliza” o importá tu cartera.
                   </td>
                 </tr>
               )}

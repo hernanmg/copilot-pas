@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { DEFAULT_TENANT_ID, readSession } from "@/lib/session";
 import { claimTypeLabel, formatDateTime, statusLabel } from "@/lib/labels";
+import { Pill, StatusPill } from "../components/ui";
 
 type Claim = {
   id: string;
@@ -44,6 +45,7 @@ function ClaimsInner() {
 
   const [tenantId, setTenantId] = useState(DEFAULT_TENANT_ID);
   const [claims, setClaims] = useState<Claim[]>([]);
+  const [customerNames, setCustomerNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,9 +53,16 @@ function ClaimsInner() {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch("/claims", undefined, tenantId);
+      const [res, customersRes] = await Promise.all([
+        apiFetch("/claims", undefined, tenantId),
+        apiFetch("/customers", undefined, tenantId),
+      ]);
       if (!res.ok) throw new Error(await res.text());
       setClaims((await res.json()) as Claim[]);
+      if (customersRes.ok) {
+        const customers = (await customersRes.json()) as { id: string; fullName: string }[];
+        setCustomerNames(Object.fromEntries(customers.map((c) => [c.id, c.fullName])));
+      }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Error cargando siniestros");
     } finally {
@@ -145,20 +154,21 @@ function ClaimsInner() {
           </span>
           {loading && <span className="text-xs text-slate-500">Cargando…</span>}
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-sm">
-            <thead className="border-b border-slate-800/80 bg-slate-950/40 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
+        <div className="record-list">
+          <table className="record-table">
+            <thead>
               <tr>
-                <th className="px-4 py-2">Estado</th>
-                <th className="px-4 py-2">Tipo</th>
-                <th className="px-4 py-2">Revisión</th>
-                <th className="px-4 py-2">Fecha evento</th>
-                <th className="px-4 py-2">Lugar</th>
-                <th className="px-4 py-2">ID siniestro</th>
-                <th className="px-4 py-2"> </th>
+                <th>Siniestro</th>
+                <th>Estado</th>
+                <th>Revisión</th>
+                <th>Fecha del hecho</th>
+                <th>Lugar</th>
+                <th>
+                  <span className="sr-only">Acciones</span>
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60">
+            <tbody>
               {filtered.map((c) => {
                 const isHi = highlightId === c.id;
                 return (
@@ -168,37 +178,27 @@ function ClaimsInner() {
                     ref={(el) => {
                       rowRefs.current[c.id] = el;
                     }}
-                    className={[
-                      "transition",
-                      isHi
-                        ? "bg-amber-500/15 ring-1 ring-amber-500/40 ring-inset"
-                        : "hover:bg-slate-800/30",
-                    ].join(" ")}
+                    data-active={isHi}
                   >
-                    <td className="px-4 py-2">
-                      <span className="inline-flex rounded-md bg-slate-800/80 px-2 py-0.5 text-xs">
-                        {statusLabel("claim", c.status)}
-                      </span>
+                    <td>
+                      <div className="font-semibold text-white">
+                        {customerNames[c.customerId] ?? "Cliente sin datos"}
+                      </div>
+                      <div className="mt-0.5 text-xs text-slate-400">{claimTypeLabel(c.type)}</div>
                     </td>
-                    <td className="px-4 py-2 text-slate-200">{claimTypeLabel(c.type)}</td>
-                    <td className="px-4 py-2">
-                      {c.requiresHumanReview ? (
-                        <span className="text-xs font-medium text-amber-300">Sí</span>
-                      ) : (
-                        <span className="text-xs text-slate-500">—</span>
-                      )}
+                    <td data-label="Estado">
+                      <StatusPill code={c.status}>{statusLabel("claim", c.status)}</StatusPill>
                     </td>
-                    <td className="px-4 py-2 text-slate-400">
+                    <td data-label="Revisión">
+                      {c.requiresHumanReview ? <Pill tone="warning">Pendiente</Pill> : "—"}
+                    </td>
+                    <td data-label="Fecha del hecho" className="tabular-nums">
                       {formatDateTime(c.eventDatetime)}
                     </td>
-                    <td className="px-4 py-2 text-slate-400">{c.eventLocation ?? "—"}</td>
-                    <td className="px-4 py-2 font-mono text-xs text-slate-500">{c.id.slice(0, 8)}</td>
-                    <td className="px-4 py-2">
-                      <Link
-                        href={`/claims/${c.id}`}
-                        className="text-xs font-semibold text-sky-400 hover:text-sky-300"
-                      >
-                        Detalle
+                    <td data-label="Lugar">{c.eventLocation ?? "—"}</td>
+                    <td className="text-right">
+                      <Link href={`/claims/${c.id}`} className="btn-secondary">
+                        Ver detalle
                       </Link>
                     </td>
                   </tr>
@@ -206,7 +206,7 @@ function ClaimsInner() {
               })}
               {filtered.length === 0 && !loading && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-slate-500">
+                  <td colSpan={6} className="text-center">
                     {needsReviewOnly
                       ? "No hay siniestros pendientes de revisión."
                       : "No hay siniestros todavía. Probá cargar uno nuevo."}

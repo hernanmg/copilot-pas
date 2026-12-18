@@ -73,8 +73,9 @@ La sesión del usuario se guarda en `sessionStorage` bajo la clave `copilot_segu
 **Funcional y demostratable.** El circuito completo (login → cartera → siniestros → asistente) puede recorrerse en una demo de 15-25 minutos con un PAS real.
 
 ### Módulos implementados
-- Auth (JWT stateless, sin Passport; `JwtAuthGuard` global vía `APP_GUARD`, excepciones con `@Public()`)
-- Tenants, Users, Producers
+- Auth (JWT sin Passport; `JwtAuthGuard` global vía `APP_GUARD`, excepciones con `@Public()`; lee rol y estado del usuario en cada pedido)
+- Tenants, Producers
+- Users: administración en `/users` (alta, rol, reseteo de contraseña, desactivar), solo `BROKER_ADMIN`
 - Customers, Insurers, Policies
 - Claims con intake flow (wizard Redis-backed, configurable por tenant)
 - Conversations (threads + mensajes, intake automático desde chat)
@@ -85,13 +86,13 @@ La sesión del usuario se guarda en `sessionStorage` bajo la clave `copilot_segu
 
 ### Pendiente / deuda técnica conocida
 - No hay tests configurados en ninguno de los dos repos (`@nestjs/testing` instalado pero sin scripts)
-- Los roles (`BROKER_ADMIN`, `PRODUCER`) se guardan pero no se aplican: cualquier usuario logueado puede crear usuarios de su tenant
+- Los roles (`BROKER_ADMIN`, `PRODUCER`) solo restringen la administración de usuarios (`@Roles()`); el resto, incluido decidir aprobaciones, está abierto a cualquier usuario del tenant
 - `JWT_SECRET` tiene un valor por defecto en el código: definirlo siempre fuera de desarrollo, si no los tokens se pueden falsificar
 - No hay WhatsApp Business API integrada aún (el modelo de conversaciones ya lo soporta); `POST /orchestrator/whatsapp/webhook` es un stub público sin verificación de firma
-- Pólizas: no hay alta completa en la UI, solo póliza demo o CSV
-- Aprobaciones: se pueden decidir, pero ningún flujo las crea (solo vienen del seed)
-- Conocimiento (RAG): la UI solo carga un documento de ejemplo; documentos propios únicamente vía `POST /rag/index`
-- Sin pantalla de administración de usuarios ni adjuntos en siniestros
+- Pólizas: alta, edición, anulación (con fecha y motivo; no se puede deshacer desde la consola) y renovación manual (crea una póliza nueva vinculada a la anterior). Las columnas nuevas vienen de `backend/db/init/007-policy-lifecycle.sql`: en bases ya creadas correr `cd backend && npm run db:policies`, si no el backend falla al leer pólizas
+- Aprobaciones: se crean desde la pantalla, una póliza o un siniestro; aprobarlas no modifica la póliza ni el siniestro vinculado
+- Conocimiento (RAG): los documentos se procesan dentro del pedido HTTP (máx. 10 MB / 300.000 caracteres); los PDF escaneados no se leen (sin OCR)
+- Sin adjuntos en siniestros
 - El asistente con Ollama local (`llama3.2`, sin GPU) tarda 20–40 s y redacta con errores; para uso real conviene un modelo en la nube (`OPENAI_API_KEY`, sin `OLLAMA_BASE_URL`) o uno local más grande con GPU
 - CORS solo admite `localhost`; no hay configuración de despliegue
 

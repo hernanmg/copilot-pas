@@ -711,24 +711,23 @@ function InboxInner() {
           >
             + Nuevo chat
           </button>
-          <div className="flex-1 divide-y divide-slate-800/80 overflow-y-auto">
+          <div className="flex-1 space-y-2.5 overflow-y-auto bg-slate-950/40 p-3">
             {conversations.map((c) => (
               <button
                 key={c.id}
                 type="button"
                 onClick={() => applyInboxSelection(c.id, c.customer?.id ?? null)}
-                className={[
-                  "w-full px-3 py-2.5 text-left text-sm transition",
-                  c.id === selectedId ? "bg-emerald-500/10 ring-1 ring-emerald-500/20" : "hover:bg-slate-800/40",
-                ].join(" ")}
+                aria-current={c.id === selectedId}
+                data-active={c.id === selectedId}
+                className="record-item block w-full px-3 py-2.5 text-left text-sm"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate font-medium text-slate-100">
                     {c.customer?.fullName ?? c.topic ?? "Sin título"}
                   </span>
-                  <span className="shrink-0 text-xs text-slate-500">{statusLabel("conversation", c.status)}</span>
+                  <span className="shrink-0 text-xs text-slate-400">{statusLabel("conversation", c.status)}</span>
                 </div>
-                <div className="truncate text-[11px] text-slate-500">{c.topic ?? c.channel}</div>
+                <div className="truncate text-xs text-slate-400">{c.topic ?? c.channel}</div>
               </button>
             ))}
             {conversations.length === 0 && (

@@ -48,7 +48,7 @@ Next.js 14 (App Router) + TypeScript + Tailwind CSS frontend for an AI copilot p
 | Route | Purpose |
 |---|---|
 | `/` | Dashboard — KPIs, activity feed, quick links, clients & policies preview |
-| `/login` | Auth form (demo credentials: `productor@demo.local` / `demo1234`) |
+| `/login` | Auth form (demo credentials: `productor@demo.local` / `demo1234`; admin: `admin@demo.local`, same password) |
 | `/inbox` | Conversations (WhatsApp/web threads) |
 | `/claims` | Claims table with `?claimId=` highlight and `?needsReview=1` filter |
 | `/claims/[id]` | Claim detail |
@@ -56,13 +56,14 @@ Next.js 14 (App Router) + TypeScript + Tailwind CSS frontend for an AI copilot p
 | `/claims/drafts` | Draft claims |
 | `/claims/intake/config` | Per-tenant intake field configuration |
 | `/claims/drafts/[id]` | Draft detail |
-| `/policies` | Policy portfolio |
+| `/policies` | Policy portfolio: create, edit, renew and cancel (`policy-form.tsx`, `cancel-policy-form.tsx`) |
 | `/approvals` | Approval request queue |
 | `/tasks` | Work tasks / SLA tracking |
 | `/customers` | Customer CRM |
 | `/insurers` | Insurer catalog (per tenant) |
 | `/agents` | Orchestrator playground — calls `POST /orchestrator/chat` |
-| `/rag` | RAG statistics and demo |
+| `/rag` | Agency documents: upload, list, remove, search test |
+| `/users` | User management (`BROKER_ADMIN` only; hidden from the nav otherwise) |
 
 ### Custom Tailwind utility classes
 
@@ -73,6 +74,9 @@ These utility classes are defined in `app/globals.css` (not in Tailwind config):
 | `card-surface` | Standard dark card with border and backdrop blur |
 | `float-card` | Elevated card with hover lift + emerald glow |
 | `float-card-muted` | Variant without hover lift |
+| `record-list` + `record-table` | Every data grid: each row is a raised card. Give each `<td>` a `data-label` (shown when rows stack on narrow widths); `data-muted` / `data-active` on `<tr>` |
+| `record-item` | Same card look for items of plain lists |
+| `btn-primary` / `btn-secondary` / `btn-danger` | Buttons |
 | `input-producer` | Standard dark input field |
 | `kpi-value` / `kpi-label` / `kpi-hint` | KPI card typography |
 | `quick-card` | Dashboard quick-link card |
@@ -89,6 +93,7 @@ The audience is insurance brokers, not developers: never show endpoints, UUIDs, 
 
 ### Patterns to follow
 
+- Shared pieces live in `app/components/ui.tsx` (`Field`, `MoneyField`, `Notice`, `Pill`, `StatusPill`). Show API failures with `errorMessage(res)` from `lib/api.ts`, never the raw body.
 - Pages that use `useSearchParams()` must be wrapped in `<Suspense>` to avoid Next.js build errors.
 - Session is always read client-side in a `useEffect`; never call `readSession()` at module scope or during SSR.
 - The sidebar nav groups are defined statically in `app/components/producer-sidebar.tsx` — add new routes there when adding pages.

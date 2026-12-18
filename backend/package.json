@@ -11,6 +11,8 @@
     "migration:run": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:run",
     "seed:rag": "ts-node --transpile-only scripts/seed-rag-demo.ts",
     "demo:dates": "docker exec -i copilot_seguros_db psql -U copilot -d copilot_seguros < scripts/refresh-demo-dates.sql",
+    "demo:admin": "docker exec -i copilot_seguros_db psql -U copilot -d copilot_seguros < db/init/006-seed-demo-admin.sql",
+    "db:policies": "docker exec -i copilot_seguros_db psql -U copilot -d copilot_seguros < db/init/007-policy-lifecycle.sql",
     "warmup": "ts-node --transpile-only scripts/warmup-ollama.ts"
   },
   "dependencies": {
@@ -27,6 +29,8 @@
     "csv-parse": "^6.2.1",
     "ioredis": "^5.4.1",
     "langchain": "^1.3.5",
+    "mammoth": "^1.13.1",
+    "pdf-parse": "^2.4.5",
     "pg": "^8.11.0",
     "reflect-metadata": "^0.1.13",
     "rxjs": "^7.8.0",

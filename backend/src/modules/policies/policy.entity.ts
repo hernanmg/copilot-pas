@@ -36,7 +36,21 @@ export class Policy {
   currency!: string;
 
   @Column({ type: 'numeric', precision: 14, scale: 2, nullable: true })
-  premium?: string;
+  premium?: string | null;
+
+  /** Calendar date the cancellation takes effect. Set only when status is CANCELLED. */
+  @Column({ name: 'cancelled_at', type: 'date', nullable: true })
+  cancelledAt?: string | null;
+
+  @Column({ name: 'cancellation_reason', type: 'text', nullable: true })
+  cancellationReason?: string | null;
+
+  @Column({ name: 'cancelled_by', type: 'uuid', nullable: true })
+  cancelledBy?: string | null;
+
+  /** Policy this one renews. */
+  @Column({ name: 'renewed_from_id', type: 'uuid', nullable: true })
+  renewedFromId?: string | null;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;

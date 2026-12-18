@@ -111,6 +111,8 @@ export default function LoginPage() {
         <p className="text-center text-xs text-slate-500">
           Usuario demo: <span className="text-slate-300">productor@demo.local</span> /{" "}
           <span className="text-slate-300">demo1234</span>
+          <br />
+          Para gestionar usuarios: <span className="text-slate-300">admin@demo.local</span>, misma contraseña
         </p>
       </form>
 

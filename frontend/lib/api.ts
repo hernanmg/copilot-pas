@@ -23,3 +23,17 @@ export async function apiFetch(
   }
   return fetch(`${API_BASE}${path}`, { ...init, headers });
 }
+
+/** Readable message from a failed response ({ statusCode, message, error }). */
+export async function errorMessage(res: Response): Promise<string> {
+  if (res.status === 413) return "El archivo supera el máximo de 10 MB.";
+  try {
+    const { message } = (await res.json()) as { message?: string | string[] };
+    const text = Array.isArray(message) ? message.join(". ") : message;
+    if (text && res.status < 500) return text;
+    if (text && res.status === 503) return text;
+  } catch {
+    // Not JSON: fall through to the generic message.
+  }
+  return "No se pudo completar la operación. Probá de nuevo.";
+}

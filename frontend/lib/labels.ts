@@ -141,3 +141,24 @@ export function formatDateTime(value?: string | Date | null): string {
     hourCycle: "h23",
   });
 }
+
+export function roleLabel(code?: string | null): string {
+  return lookup({ BROKER_ADMIN: "Administrador", PRODUCER: "Productor" }, code);
+}
+
+/** Calendar date ("2026-12-17") as dd/mm/yyyy, without shifting it by time zone. */
+export function formatDate(value?: string | null): string {
+  if (!value) return "—";
+  const [y, m, d] = value.slice(0, 10).split("-");
+  return d ? `${d}/${m}/${y}` : value;
+}
+
+export function formatMoney(amount?: number | string | null, currency?: string | null): string {
+  if (amount === null || amount === undefined || amount === "") return "—";
+  const n = Number(amount);
+  if (!Number.isFinite(n)) return "—";
+  return `${currency === "USD" ? "US$" : "$"} ${n.toLocaleString("es-AR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}

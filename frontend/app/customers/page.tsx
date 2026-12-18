@@ -235,7 +235,7 @@ export default function CustomersPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar…"
-              className="input-producer w-full pl-9"
+              className="input-producer w-full !pl-9"
               aria-label="Buscar clientes"
             />
           </div>
@@ -260,49 +260,47 @@ export default function CustomersPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[800px] text-sm">
-            <thead className="border-b border-slate-800/80 bg-slate-950/50 text-left text-xs font-bold uppercase tracking-wider text-slate-400">
+        <div className="record-list">
+          <table className="record-table">
+            <thead>
               <tr>
-                <th className="px-4 py-3">Nombre</th>
-                <th className="px-4 py-3">Documento</th>
-                <th className="px-4 py-3">Contacto</th>
-                <th className="px-4 py-3">ID</th>
-                <th className="px-4 py-3 text-right">Acciones</th>
+                <th>Nombre</th>
+                <th>Documento</th>
+                <th>Contacto</th>
+                <th>
+                  <span className="sr-only">Acciones</span>
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60">
+            <tbody>
               {filtered.map((c) => (
-                <tr key={c.id} className="transition hover:bg-slate-800/40">
-                  <td className="px-4 py-3 font-semibold text-slate-100">{c.fullName || "—"}</td>
-                  <td className="px-4 py-3 text-slate-400">
+                <tr key={c.id}>
+                  <td className="font-semibold !text-white">{c.fullName || "—"}</td>
+                  <td data-label="Documento">
                     {[c.documentType, c.documentNumber].filter(Boolean).join(" ") || "—"}
                   </td>
-                  <td className="px-4 py-3 text-slate-400">
+                  <td data-label="Contacto" data-wide>
                     <div className="space-y-0.5">
                       {c.email && <div>{c.email}</div>}
                       {c.phoneWhatsapp && (
-                        <div className="font-mono text-xs text-slate-500">{c.phoneWhatsapp}</div>
+                        <div className="text-xs tabular-nums text-slate-400">{c.phoneWhatsapp}</div>
                       )}
                       {!c.email && !c.phoneWhatsapp && "—"}
                     </div>
                   </td>
-                  <td className="max-w-[140px] truncate px-4 py-3 font-mono text-xs text-slate-500">
-                    {c.id.slice(0, 8)}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="flex flex-wrap justify-end gap-2">
+                  <td className="text-right">
+                    <div className="flex flex-wrap gap-2 sm:justify-end">
                       <button
                         type="button"
                         onClick={() => openEdit(c)}
-                        className="rounded-lg border border-slate-600 bg-slate-800/80 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+                        className="btn-secondary"
                       >
                         Editar
                       </button>
                       <button
                         type="button"
                         onClick={() => removeCustomer(c)}
-                        className="rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-900/50"
+                        className="btn-danger"
                       >
                         Eliminar
                       </button>
@@ -312,7 +310,7 @@ export default function CustomersPage() {
               ))}
               {!loading && filtered.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-12 text-center text-slate-500">
+                  <td colSpan={4} className="text-center">
                     No hay clientes que coincidan con la búsqueda.
                   </td>
                 </tr>

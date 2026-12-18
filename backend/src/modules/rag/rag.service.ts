@@ -1,4 +1,12 @@
-import { Injectable, Logger, NotImplementedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  NotImplementedException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { createHash } from 'crypto';
 import { Pool } from 'pg';
 import { OpenAIEmbeddings } from '@langchain/openai';
@@ -9,13 +17,23 @@ import type {
   RagIndexDocumentResult,
   RagRetrieveInput,
   RagRetrieveResult,
+  RagScope,
   RetrievedChunk,
 } from './contracts/rag.contracts';
 
-/**
- * Stub: conecta aquí LangChain (embeddings + PGVectorStore) y repositorios SQL.
- * retrieve() devuelve vacío; indexDocument() lanza hasta implementar pipeline.
- */
+/** Upper bound per document: embedding runs inside the request and is slow on CPU. */
+const MAX_DOCUMENT_CHARS = 300_000;
+
+export type RagDocumentView = {
+  id: string;
+  title: string | null;
+  scope: string;
+  fileName: string | null;
+  chunkCount: number;
+  createdByName: string | null;
+  createdAt: Date;
+};
+
 @Injectable()
 export class RagService implements IRagService {
   private readonly logger = new Logger(RagService.name);
@@ -73,7 +91,15 @@ export class RagService implements IRagService {
       overlap: input.chunking?.overlapTokens ? input.chunking.overlapTokens * 4 : 200,
     });
 
-    const vectors = await embeddings.embedDocuments(chunks);
+    let vectors: number[][];
+    try {
+      vectors = await embeddings.embedDocuments(chunks);
+    } catch (e: unknown) {
+      this.logger.error(`embedDocuments failed: ${e instanceof Error ? e.message : String(e)}`);
+      throw new ServiceUnavailableException(
+        'El servicio que procesa los documentos no está disponible. Probá de nuevo en unos minutos.',
+      );
+    }
 
     const client = await this.pool.connect();
     try {
@@ -162,6 +188,77 @@ export class RagService implements IRagService {
     } finally {
       client.release();
     }
+  }
+
+  /** Indexes a document written or uploaded by a user of the tenant. */
+  async createDocument(
+    tenantId: string,
+    userId: string,
+    input: { title: string; scope: RagScope; text: string; fileName?: string },
+  ): Promise<{ documentId: string; chunkCount: number }> {
+    // Postgres text columns reject NUL, which some PDFs contain.
+    const fullText = input.text.replace(/\u0000/g, '').trim();
+    if (!fullText) {
+      throw new BadRequestException(
+        input.fileName
+          ? 'El archivo no tiene texto para leer. Si es un escaneo, primero hay que pasarlo por OCR.'
+          : 'Escribí el contenido del documento o elegí un archivo',
+      );
+    }
+    if (fullText.length > MAX_DOCUMENT_CHARS) {
+      throw new BadRequestException(
+        `El documento es demasiado largo (máximo ${MAX_DOCUMENT_CHARS.toLocaleString('es-AR')} caracteres). Dividilo en partes.`,
+      );
+    }
+
+    const sha = createHash('sha256').update(fullText, 'utf8').digest('hex');
+    const duplicate = await this.pool.query<{ title: string | null }>(
+      `SELECT title FROM rag_documents
+        WHERE tenant_id = $1 AND content_sha256 = $2 AND deleted_at IS NULL
+        LIMIT 1`,
+      [tenantId, sha],
+    );
+    if (duplicate.rowCount) {
+      throw new ConflictException(
+        `Ese contenido ya está cargado como "${duplicate.rows[0].title ?? 'Sin título'}"`,
+      );
+    }
+
+    const result = await this.indexDocument({
+      tenantId,
+      scope: input.scope,
+      sourceType: input.fileName ? 'FILE_UPLOAD' : 'MANUAL_NOTE',
+      sourceRef: input.fileName,
+      title: input.title,
+      fullText,
+      createdByUserId: userId,
+    });
+    return { documentId: result.documentId, chunkCount: result.chunkCount };
+  }
+
+  async listDocuments(tenantId: string): Promise<RagDocumentView[]> {
+    const res = await this.pool.query(
+      `
+      SELECT d.id, d.title, d.scope, d.source_type, d.source_ref, d.created_at,
+             u.display_name AS created_by_name,
+             (SELECT COUNT(*)::int FROM rag_chunks c WHERE c.document_id = d.id) AS chunk_count
+      FROM rag_documents d
+      LEFT JOIN users u ON u.id = d.created_by_user_id AND u.tenant_id = d.tenant_id
+      WHERE d.tenant_id = $1 AND d.deleted_at IS NULL
+      ORDER BY d.created_at DESC
+      LIMIT 200
+      `,
+      [tenantId],
+    );
+    return res.rows.map((r: any) => ({
+      id: r.id,
+      title: r.title,
+      scope: r.scope,
+      fileName: r.source_type === 'FILE_UPLOAD' ? r.source_ref : null,
+      chunkCount: r.chunk_count,
+      createdByName: r.created_by_name,
+      createdAt: r.created_at,
+    }));
   }
 
   async retrieve(input: RagRetrieveInput): Promise<RagRetrieveResult> {
@@ -286,10 +383,12 @@ export class RagService implements IRagService {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      await client.query(
-        `UPDATE rag_documents SET deleted_at = now(), updated_at = now() WHERE id = $1 AND tenant_id = $2`,
+      const updated = await client.query(
+        `UPDATE rag_documents SET deleted_at = now(), updated_at = now()
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
         [documentId, tenantId],
       );
+      if (!updated.rowCount) throw new NotFoundException('Documento no encontrado');
       await client.query(
         `
         INSERT INTO rag_index_events (tenant_id, document_id, event_type, actor_user_id, details)

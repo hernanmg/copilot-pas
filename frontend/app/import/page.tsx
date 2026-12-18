@@ -304,21 +304,22 @@ export default function ImportPage() {
           </div>
 
           {result.errors.length > 0 && (
-            <div className="overflow-hidden rounded-xl border border-slate-700/60">
-              <table className="w-full text-sm">
-                <thead className="bg-slate-950/60 text-left text-xs font-bold uppercase tracking-wider text-slate-400">
+            <div className="record-list overflow-hidden rounded-xl border border-slate-700/60">
+              <table className="record-table">
+                <thead>
                   <tr>
-                    <th className="px-4 py-3">Fila</th>
-                    <th className="px-4 py-3">Campo</th>
-                    <th className="px-4 py-3">Mensaje</th>
+                    <th>Fila</th>
+                    <th>Campo</th>
+                    <th>Mensaje</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/80">
+                <tbody>
                   {result.errors.map((e, i) => (
-                    <tr key={i} className="hover:bg-slate-800/30">
-                      <td className="px-4 py-2.5 font-mono text-slate-400">{e.row}</td>
-                      <td className="px-4 py-2.5 font-mono text-amber-300/80">{e.field}</td>
-                      <td className="px-4 py-2.5 text-rose-200">{e.message}</td>
+                    <tr key={i}>
+                      <td className="tabular-nums">
+                        <span className="font-semibold text-white">Fila {e.row}</span></td>
+                      <td data-label="Campo" className="font-mono !text-amber-200">{e.field}</td>
+                      <td data-label="Mensaje" data-wide className="!text-rose-200">{e.message}</td>
                     </tr>
                   ))}
                 </tbody>

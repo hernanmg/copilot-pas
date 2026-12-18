@@ -130,6 +130,14 @@ export default function ClaimDetailPage() {
             <Link href="/claims" className="text-sm text-slate-400 hover:text-slate-200">
               ← Listado
             </Link>
+            {c && (
+              <Link
+                href={`/approvals?kind=CLAIM_APPROVAL&claimId=${c.id}`}
+                className="text-sm font-semibold text-emerald-400 hover:text-emerald-300"
+              >
+                Pedir aprobación
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -263,9 +271,9 @@ export default function ClaimDetailPage() {
             <div className="border-b border-slate-800/80 px-4 py-3 text-sm font-semibold text-slate-200">
               Historial de eventos
             </div>
-            <ul className="divide-y divide-slate-800/80">
+            <ul className="space-y-3 bg-slate-950/40 p-4">
               {(data?.events ?? []).map((ev) => (
-                <li key={ev.id} className="px-4 py-3 text-sm">
+                <li key={ev.id} className="record-item px-4 py-3 text-sm">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <span className="font-medium text-emerald-300/95">{claimEventTitle(ev.type)}</span>
                     <span className="text-xs text-slate-500">

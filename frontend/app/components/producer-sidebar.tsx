@@ -6,7 +6,7 @@ import { useAuth } from "../providers";
 
 type Item = { href: string; label: string; desc: string };
 
-const groups: { title: string; items: Item[] }[] = [
+const groups: { title: string; items: Item[]; adminOnly?: boolean }[] = [
   {
     title: "Principal",
     items: [
@@ -33,6 +33,11 @@ const groups: { title: string; items: Item[] }[] = [
       { href: "/import", label: "Importar cartera", desc: "Carga masiva CSV" },
     ],
   },
+  {
+    title: "Administración",
+    adminOnly: true,
+    items: [{ href: "/users", label: "Usuarios", desc: "Accesos y roles" }],
+  },
 ];
 
 function isActive(pathname: string, href: string) {
@@ -52,6 +57,7 @@ function linkClass(active: boolean) {
 export function ProducerSidebar() {
   const pathname = usePathname();
   const { session, logout } = useAuth();
+  const isAdmin = session?.user.role === "BROKER_ADMIN";
 
   return (
     <aside
@@ -74,7 +80,7 @@ export function ProducerSidebar() {
       </div>
 
       <nav className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-5">
-        {groups.map((group) => (
+        {groups.filter((group) => !group.adminOnly || isAdmin).map((group) => (
           <div key={group.title}>
             <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.22em] text-slate-500">
               {group.title}
